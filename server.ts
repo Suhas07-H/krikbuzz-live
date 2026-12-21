@@ -1,0 +1,210 @@
+import express from "express";
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { WebSocketServer, WebSocket } from "ws";
+import { initial, deliver, randomOutcome, outcomes } from "./game.ts";
+import type { Ball, Outcome } from "./game.ts";
+
+const digest = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+function derive(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) =>
+    scrypt(
+      password,
+      salt,
+      64,
+      { N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024 },
+      (err, key) => (err ? reject(err) : resolve(key)),
+    ),
+  );
+}
+const db = new DatabaseSync(process.env.DB_PATH || "krikbuzz.db");
+db.exec(`
+ PRAGMA journal_mode=WAL;
+ CREATE TABLE IF NOT EXISTS users(
+   id INTEGER PRIMARY KEY, email TEXT UNIQUE, name TEXT, salt TEXT, hash TEXT,
+   role TEXT NOT NULL DEFAULT 'fan' CHECK(role IN ('fan','admin')));
+ CREATE TABLE IF NOT EXISTS sessions(
+   digest TEXT PRIMARY KEY,userId INTEGER REFERENCES users(id),expires INTEGER);
+ CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+`);
+async function register(
+  email: string,
+  password: string,
+  name: string,
+  role: string,
+) {
+  const salt = randomBytes(16).toString("hex");
+  const hash = (await derive(password, salt)).toString("hex");
+  return db
+    .prepare(
+      "INSERT INTO users(email,name,salt,hash,role) VALUES(?,?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id,name,email,role",
+    )
+    .get(email, name, salt, hash, role);
+}
+if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+  if (process.env.ADMIN_PASSWORD.length < 12)
+    throw Error("Admin password requires 12+ characters");
+  await register(
+    process.env.ADMIN_EMAIL.trim().toLowerCase(),
+    process.env.ADMIN_PASSWORD,
+    "Match admin",
+    "admin",
+  );
+}
+const app = express();
+const server = createServer(app);
+const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 2048 });
+app.disable("x-powered-by");
+app.use(express.json({ limit: "8kb" }));
+app.get("/api/health", (_, res) => res.json({ status: "ok" }));
+const authAttempts = new Map<string, number[]>();
+app.post(["/api/auth/signup", "/api/auth/login"], async (req, res) => {
+  const now = Date.now(),
+    ip = req.ip || "";
+  const attempts = (authAttempts.get(ip) || []).filter((t) => now - t < 60000);
+  if (attempts.length >= 20)
+    return res.status(429).json({ error: "Try again in a minute." });
+  authAttempts.set(ip, [...attempts, now]);
+  const { password, email: raw, name } = req.body ?? {};
+  const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    typeof password !== "string" ||
+    password.length < 8 ||
+    password.length > 128
+  )
+    return res
+      .status(400)
+      .json({ error: "Enter a valid email and an 8–128 character password." });
+  let user;
+  if (req.path.endsWith("signup")) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 50)
+      return res
+        .status(400)
+        .json({ error: "Enter your name (up to 50 characters)." });
+    user = await register(email, password, name.trim(), "fan");
+    if (!user)
+      return res
+        .status(409)
+        .json({ error: "Email already registered. Sign in instead." });
+  } else {
+    const row = db.prepare("SELECT * FROM users WHERE email=?").get(email);
+    const key = await derive(password, String(row?.salt ?? "unknown"));
+    if (!row || !timingSafeEqual(key, Buffer.from(String(row.hash), "hex")))
+      return res.status(401).json({ error: "Incorrect email or password." });
+    user = { id: row.id, email, name: row.name, role: row.role };
+  }
+  const token = randomBytes(32).toString("hex");
+  db.prepare("DELETE FROM sessions WHERE expires<=?").run(now);
+  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+    digest(token),
+    user.id,
+    now + 86400000,
+  );
+  res.set("Cache-Control", "no-store").json({ token, user });
+});
+const sessionKey = (req: express.Request) =>
+  digest(req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? "");
+app.post("/api/auth/logout", (req, res) => {
+  db.prepare("DELETE FROM sessions WHERE digest=?").run(sessionKey(req));
+  res.sendStatus(204);
+});
+const read = (row: Record<string, unknown>) =>
+  JSON.parse(String(row.payload)) as Ball;
+const last = db
+  .prepare("SELECT payload FROM balls ORDER BY seq DESC LIMIT 1")
+  .get();
+let current = last ? read(last) : initial();
+function tick(outcome: Outcome = randomOutcome()) {
+  const ball = deliver(current, outcome);
+  const payload = JSON.stringify(ball);
+  db.prepare("INSERT INTO balls VALUES(?,?)").run(ball.seq, payload);
+  current = ball;
+  for (const socket of hub.clients) {
+    if (socket.readyState === WebSocket.OPEN && ready.has(socket))
+      socket.send(payload);
+  }
+  return ball;
+}
+const ready = new WeakSet<WebSocket>();
+function cursor(value: unknown) {
+  return typeof value === "string" &&
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(+value)
+    ? +value
+    : -1;
+}
+const history = db.prepare(
+  "SELECT payload FROM balls WHERE seq>? ORDER BY seq",
+);
+app.get("/api/matches", (_, res) =>
+  res.json({
+    matches: [
+      {
+        id: "demo",
+        name: "India vs Australia",
+        status: "live",
+        latest: current,
+      },
+    ],
+  }),
+);
+app.use("/api/matches/:id", (req, res, next) =>
+  req.params.id === "demo"
+    ? next()
+    : res.status(404).json({ error: "Match not found" }),
+);
+app.get("/api/matches/demo/balls", (req, res) => {
+  const since = cursor(req.query.since ?? "0");
+  if (since < 0) return res.status(400).json({ error: "Invalid sequence" });
+  res.json({ balls: history.all(since).map(read) });
+});
+app.post("/api/matches/demo/simulate", (req, res) => {
+  const user = db
+    .prepare(
+      "SELECT role FROM sessions JOIN users ON users.id=sessions.userId WHERE digest=? AND expires>?",
+    )
+    .get(sessionKey(req), Date.now());
+  if (!user) return res.status(401).json({ error: "Sign in first." });
+  if (user.role !== "admin")
+    return res.status(403).json({ error: "Admin only." });
+  const outcome = req.body?.outcome;
+  if (outcome !== undefined && !outcomes.includes(outcome))
+    return res.status(400).json({ error: "Unknown outcome." });
+  res.json(tick(outcome));
+});
+hub.on("connection", (socket, req) => {
+  socket.on("error", () => socket.terminate());
+  const query = new URL(req.url!, "http://localhost").searchParams;
+  const since = cursor(query.get("since") ?? "0");
+  if (query.get("matchId") !== "demo" || since < 0 || since > current.seq)
+    return socket.close(1008, "Invalid match or cursor");
+  // Single process: no timer can run between synchronous replay and live subscription.
+  for (const row of history.iterate(since)) socket.send(String(row.payload));
+  ready.add(socket);
+});
+app.use("/api", (_, res) =>
+  res.status(404).json({ error: "Unknown endpoint" }),
+);
+app.use(express.static("dist"));
+app.use(((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res
+    .status(status)
+    .json({ error: status >= 500 ? "Server error" : "Invalid request" });
+}) as express.ErrorRequestHandler);
+if (!last) tick();
+setInterval(() => tick(), 2500);
+server.listen(
+  Number(process.env.PORT || 3000),
+  process.env.HOST || "127.0.0.1",
+  () => {
+    const addr = server.address();
+    if (addr && typeof addr === "object")
+      console.log("Krikbuzz listening on " + addr.port);
+  },
+);

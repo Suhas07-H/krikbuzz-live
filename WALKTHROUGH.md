@@ -1,0 +1,17 @@
+# Day 1 · Explain one delivery
+
+Open the app in two tabs. Watch the score change together. Then follow one delivery through game.ts → server.ts → src/main.tsx.
+
+## Try these questions aloud first
+
+1. Why have both seq and legal? At 4.5 overs, a wide adds one run and increments seq. The display stays at 4.5. The next legal ball changes it to 5.0. Using overs as an event ID could lose the wide.
+2. How does a fan catch up? If 105 was the last processed event, the client requests since=105. The server sends 106 onward in order before subscribing the socket to live broadcasts. Explain why adding an await in the wrong place could create a gap.
+3. Can I become an admin by sending role=admin? Signup always inserts fan. The simulation endpoint looks up the session and role server-side. A missing or expired session gets 401. A fan gets 403.
+4. What happens if the app restarts? The latest stored snapshot restores the score and sequence. The timer resumes. No deliveries are generated while the process is offline.
+5. What did AI help with? Describe the code generation and tests accurately. Reproduce the signup/logout bug from the development notes in your own words and explain how resetting the form mode fixed it.
+
+## Hands-on
+
+Run npm.cmd test and find the forged role in test/app.test.ts. Next, trace an over of 1, Wd, 0, 4, 0, 2, 1 on paper. Starting at zero, expect 7 events, 6 legal balls, 9 runs and a run rate of 9.00. Explain why 4.5 overs represents 29 legal balls.
+
+Next lesson: enforce one prediction per user, match cycle, innings and over, even if two tabs submit together.
