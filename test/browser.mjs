@@ -181,6 +181,93 @@ try {
     await page.screenshot({ path: "playwright-report/mobile-end.png" });
     await page.setViewportSize({ width: 1366, height: 980 });
     await page.screenshot({ path: "playwright-report/desktop-end.png" });
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    const worker = page.context().serviceWorkers()[0];
+    const notification = await worker.evaluate(async () => {
+      let shown;
+      const original = self.registration.showNotification;
+      self.registration.showNotification = async (title, options) => {
+        shown = { title, options };
+      };
+      try {
+        self.dispatchEvent(
+          new PushEvent("push", {
+            data: JSON.stringify({
+              title: "Wicket · 24/1",
+              body: "Test dismissal",
+              seq: 16,
+            }),
+          }),
+        );
+      } finally {
+        self.registration.showNotification = original;
+      }
+      return shown;
+    });
+    assert.equal(notification.title, "Wicket · 24/1");
+    assert.equal(notification.options.tag, "wicket-16");
+    await click("Wicket alerts");
+    await page.getByRole("heading", { name: "Wicket alerts" }).waitFor();
+    await page.keyboard.press("Escape");
+    await click("Ask");
+    await page.evaluate(() => {
+      window.SpeechRecognition = class {
+        start() {
+          this.onresult({ results: [[{ transcript: "What is the score?" }]] });
+          setTimeout(() => this.onend(), 1);
+        }
+        abort() {
+          this.onend();
+        }
+      };
+    });
+    await click("Ask by voice");
+    assert.equal(
+      await page.getByLabel("Match question").inputValue(),
+      "What is the score?",
+    );
+    await click("Ask question");
+    await page
+      .locator(".ask article strong")
+      .first()
+      .waitFor({ timeout: 16000 });
+    assert.match(
+      await page.locator(".ask article strong").first().innerText(),
+      /24\/1/,
+    );
+    for (let i = 0; i < 9; i++) await bowl("W");
+    await page.locator(".recaps summary").first().click();
+    assert.equal(await page.locator(".recaps li").count(), 3);
+    assert.match(await page.locator(".recaps p").innerText(), /24\/10/);
+    if (process.env.TEST_LIVE_AI === "1")
+      await page
+        .locator(".recaps summary")
+        .filter({ hasText: "AI recap" })
+        .waitFor({ timeout: 25000 });
+    await page.setViewportSize({ width: 375, height: 950 });
+    await page.screenshot({ path: "playwright-report/recap.png" });
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem("demo-feed"))[0].wickets === 10,
+    );
+    await page.context().setOffline(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".offline-note").waitFor();
+    await page.locator(".batting tbody tr").first().waitFor();
+    assert.equal(await page.locator(".batting tbody tr").count(), 11);
+    assert.equal(await page.locator(".total b").innerText(), "24/10");
+    await page.screenshot({ path: "playwright-report/offline.png" });
+    await page.context().setOffline(false);
+    await page
+      .getByText("Live", { exact: true })
+      .filter({ visible: true })
+      .last()
+      .waitFor();
+    await page.locator(".offline-note").waitFor({ state: "detached" });
+    await bowl("1");
+    await page.locator(".total b", { hasText: "1/0" }).waitFor();
+    console.log(
+      "Voice transcript fixture, recap, offline reload and online recovery passed",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Browser tests passed: auth, layouts, predictions, rank, theme, keyboard replay, highlights, live return, loading, empty and retry states",

@@ -40,3 +40,11 @@ Run npm.cmd test and find the forged role in test/app.test.ts. Next, trace an ov
 1. Open Replay and use Home, then ArrowRight. Why does the score change without sending another request? The browser holds a snapshot of this match and moves an index through it.
 2. Wait for two live balls, then press Escape. The replay dialog closes and the live score has already advanced. Explain why the replay index and the socket sequence must stay independent.
 3. Demo the empty wickets filter, keyboard navigation, theme switch and optional screen-reader score announcements. Explain why score announcements are opt-in during a fast simulation.
+
+## Redis, summaries and offline behavior
+
+1. Why keep SQLite when using Redis? Pub/Sub signals that a delivery exists. SQLite keeps the ordered history even when a hub is disconnected. Only one instance drives the timer.
+2. What happens if the model is slow at the innings break? The scorebook recap is already saved. The next ball can arrive before the enhanced recap.
+3. Disconnect the browser and reload. Show the timestamp and saved batting card. Reconnect and watch it resume. Explain the difference between the cached app shell and local delivery snapshots.
+4. How do alerts avoid duplication? Only the server writing the wicket sends push requests. Peers relay scores. Each notification uses a delivery-specific tag.
+5. Voice input produces an editable transcript. It uses the same question endpoint and validation as manual input.

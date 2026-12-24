@@ -1,4 +1,7 @@
 import express from "express";
+import { connectRelay } from "./relay.ts";
+import { recap, enhance } from "./recap.ts";
+import { installPush } from "./push.ts";
 import { ask, commentary, phrases } from "./match-ai.ts";
 import { chatLimiter, moderate } from "./moderation.ts";
 import { createServer } from "node:http";
@@ -31,6 +34,10 @@ function derive(password: string, salt: string) {
 const db = new DatabaseSync(process.env.DB_PATH || "krikbuzz.db");
 db.exec(`
  PRAGMA journal_mode=WAL;
+ PRAGMA busy_timeout=5000;
+ CREATE TABLE IF NOT EXISTS recaps(seq INTEGER PRIMARY KEY,payload TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS chat_attempts(userId INTEGER,at INTEGER);
+ CREATE INDEX IF NOT EXISTS attempts_time ON chat_attempts(at);
  CREATE TABLE IF NOT EXISTS users(
    id INTEGER PRIMARY KEY, email TEXT UNIQUE, name TEXT, salt TEXT, hash TEXT,
    role TEXT NOT NULL DEFAULT 'fan' CHECK(role IN ('fan','admin')));
@@ -138,6 +145,23 @@ const last = db
   .prepare("SELECT payload FROM balls ORDER BY seq DESC LIMIT 1")
   .get();
 let current = last ? read(last) : initial();
+const pushWicket = installPush(app, db);
+function saveRecap(summary: ReturnType<typeof recap>) {
+  const payload = JSON.stringify(summary);
+  db.prepare("INSERT OR REPLACE INTO recaps VALUES(?,?)").run(
+    summary.seq,
+    payload,
+  );
+  broadcast(payload);
+}
+app.get("/api/matches/demo/summaries", (_, res) => {
+  res.set("Cache-Control", "no-store").json({
+    summaries: db
+      .prepare("SELECT payload FROM recaps ORDER BY seq DESC LIMIT 2")
+      .all()
+      .map(read),
+  });
+});
 const pending: Ball[] = [];
 let generating = false;
 async function generateLines() {
@@ -195,12 +219,26 @@ function settle(ball: Ball) {
     ).run(ball.cycle, ball.innings, ball.over);
 }
 function tick(outcome: Outcome = randomOutcome()) {
-  const ball: Ball = deliver(current, outcome);
-  ball.commentary = phrases(ball).lines[0] + ".";
-  ball.commentarySource = "stats";
-  const payload = JSON.stringify(ball);
   db.exec("BEGIN IMMEDIATE");
+  let ball: Ball;
+  let payload: string;
+  let summary: ReturnType<typeof recap> | undefined;
   try {
+    synchronize();
+    ball = deliver(current, outcome);
+    ball.commentary = phrases(ball).lines[0] + ".";
+    ball.commentarySource = "stats";
+    payload = JSON.stringify(ball);
+    if (ball.done) {
+      const innings = currentMatch().filter(
+        (b) => b.cycle === ball.cycle && b.innings === ball.innings,
+      );
+      summary = recap([...innings, ball]);
+      db.prepare("INSERT INTO recaps VALUES(?,?)").run(
+        ball.seq,
+        JSON.stringify(summary),
+      );
+    }
     db.prepare("INSERT INTO balls VALUES(?,?)").run(ball.seq, payload);
     settle(ball);
     db.exec("COMMIT");
@@ -210,12 +248,29 @@ function tick(outcome: Outcome = randomOutcome()) {
   }
   current = ball;
   broadcast(payload);
+  if (summary) {
+    broadcast(JSON.stringify(summary));
+    void enhance(summary)
+      .then(saveRecap)
+      .catch(() => console.warn("Using scorebook recap"));
+  }
+  if (outcome === "W")
+    setImmediate(
+      () =>
+        void pushWicket(ball).catch(() =>
+          console.warn("Wicket delivery failed"),
+        ),
+    );
   if (pending.length >= 12) pending.shift();
   pending.push(ball);
   setImmediate(generateLines);
   return ball;
 }
 function broadcast(payload: string) {
+  local(payload);
+  publish?.(payload);
+}
+function local(payload: string) {
   for (const socket of hub.clients) {
     if (socket.readyState === WebSocket.OPEN && ready.has(socket))
       socket.send(payload);
@@ -232,6 +287,25 @@ function cursor(value: unknown) {
 const history = db.prepare(
   "SELECT payload FROM balls WHERE seq>? ORDER BY seq",
 );
+function synchronize() {
+  for (const row of history.iterate(current.seq)) {
+    current = read(row);
+    local(String(row.payload));
+  }
+}
+const publish = await connectRelay((payload) => {
+  const event = JSON.parse(payload);
+  if (event.type === "ball") synchronize();
+  else if (["commentary", "chat", "summary"].includes(event.type))
+    local(payload);
+});
+if (publish) {
+  setInterval(synchronize, 5000).unref();
+  app.use("/api/matches", (_req, _res, next) => {
+    synchronize();
+    next();
+  });
+}
 app.get("/api/matches", (_, res) =>
   res.json({
     matches: [
@@ -305,7 +379,24 @@ app.post("/api/matches/demo/ask", async (req, res) => {
     innings,
   });
 });
-const checkChatLimit = chatLimiter();
+function checkChatLimit(id: number, now: number) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("DELETE FROM chat_attempts WHERE at<=?").run(now - 10000);
+    const attempts = db
+      .prepare("SELECT at FROM chat_attempts WHERE userId=? ORDER BY at")
+      .all(id);
+    if (attempts.length < 5)
+      db.prepare("INSERT INTO chat_attempts VALUES(?,?)").run(id, now);
+    db.exec("COMMIT");
+    return attempts.length < 5
+      ? 0
+      : Math.ceil((Number(attempts[0].at) + 10000 - now) / 1000);
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
 const room = "demo";
 app.get("/api/matches/demo/chat", (_, res) => {
   const messages = db
@@ -368,23 +459,36 @@ app.post("/api/matches/demo/predictions", (req, res) => {
     return res
       .status(400)
       .json({ error: "Invalid innings, over or run range." });
-  const next = nextOver(current);
-  if (
-    innings !== next.innings ||
-    over !== next.over ||
-    (cycle !== undefined && cycle !== next.cycle)
-  )
-    return res
-      .status(409)
-      .json({ error: "That over is closed. Check the next over." });
-  const result = db
-    .prepare(
-      "INSERT INTO predictions(cycle,innings,overNo,userId,bucket) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
-    )
-    .run(next.cycle, innings, over, user.userId, bucket);
-  if (!result.changes)
-    return res.status(409).json({ error: "You already predicted this over." });
-  res.status(201).json({ ...next, bucket });
+  // Serialize the lock check and insertion with deliveries from either process.
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    synchronize();
+    const next = nextOver(current);
+    if (
+      innings !== next.innings ||
+      over !== next.over ||
+      (cycle !== undefined && cycle !== next.cycle)
+    ) {
+      db.exec("ROLLBACK");
+      return res
+        .status(409)
+        .json({ error: "That over is closed. Check the next over." });
+    }
+    const result = db
+      .prepare(
+        "INSERT INTO predictions(cycle,innings,overNo,userId,bucket) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+      )
+      .run(next.cycle, innings, over, user.userId, bucket);
+    db.exec("COMMIT");
+    if (!result.changes)
+      return res
+        .status(409)
+        .json({ error: "You already predicted this over." });
+    res.status(201).json({ ...next, bucket });
+  } catch (error) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw error;
+  }
 });
 app.get("/api/matches/demo/leaderboard", (req, res) => {
   res.set("Cache-Control", "private, no-store");
@@ -423,10 +527,14 @@ hub.on("connection", (socket, req) => {
   socket.on("error", () => socket.terminate());
   const query = new URL(req.url!, "http://localhost").searchParams;
   const since = cursor(query.get("since") ?? "0");
+  synchronize();
   if (query.get("matchId") !== "demo" || since < 0 || since > current.seq)
     return socket.close(1008, "Invalid match or cursor");
-  // Single process: no timer can run between synchronous replay and live subscription.
-  for (const row of history.iterate(since)) socket.send(String(row.payload));
+  // Replay through the local high-water mark only. A peer may commit while we replay.
+  for (const row of db
+    .prepare("SELECT payload FROM balls WHERE seq>? AND seq<=? ORDER BY seq")
+    .iterate(since, current.seq))
+    socket.send(String(row.payload));
   if (query.get("commentary") === "1" && since > 0) {
     const recent = db
       .prepare(
@@ -464,10 +572,11 @@ if (
   process.env.MANUAL_BALLS === "1"
 ) {
   tick("0");
-} else {
+} else if (process.env.HUB_ONLY !== "1") {
   if (!last) tick();
   setInterval(() => tick(), 2500);
-}
+} else if (!publish || !last)
+  throw Error("Start the simulator with the same DB_PATH and REDIS_URL first.");
 server.listen(
   Number(process.env.PORT || 3000),
   process.env.HOST || "127.0.0.1",

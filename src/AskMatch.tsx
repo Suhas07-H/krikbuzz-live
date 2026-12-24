@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Sparkles, ArrowUp, Database } from "lucide-react";
 import "./ask.css";
+import { Dictate } from "./Extras.tsx";
 
 type Answer = {
   question: string;
@@ -89,6 +90,7 @@ export function AskMatch({
           <ArrowUp size={20} />
         </button>
       </form>
+      <Dictate fill={setDraft} disabled={!online || busy} />
       {error && <p role="alert">{error}</p>}
       <div aria-live="polite" aria-busy={busy}>
         {busy ? (

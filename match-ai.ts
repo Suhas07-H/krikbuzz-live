@@ -2,7 +2,7 @@ import { teams, type Ball } from "./game.ts";
 import { overRuns } from "./predictions.ts";
 
 // Only accept model output from server-defined vocabularies.
-async function choose(
+export async function choose(
   system: string,
   input: unknown,
   fields: Record<string, string[]>,

@@ -25,9 +25,19 @@ import { FanChat, type Message } from "./FanChat.tsx";
 import { Predictions } from "./Predictions.tsx";
 import "./match.css";
 import "./responsive.css";
+import { Alerts, Recaps, type Summary } from "./Extras.tsx";
 import { overRuns } from "../predictions.ts";
 
 function useMatch() {
+  const [summaries, setSummaries] = useState<Summary[]>([]);
+  function addSummaries(values: Summary[]) {
+    setSummaries((old) => {
+      const items = new Map(old.map((s) => [s.seq, s]));
+      for (const item of values)
+        if (items.get(item.seq)?.source !== "ai") items.set(item.seq, item);
+      return [...items.values()].sort((a, b) => b.seq - a.seq).slice(0, 2);
+    });
+  }
   const [messages, setMessages] = useState<Message[]>([]);
   function merge(incoming: Message[]) {
     setMessages((prev) =>
@@ -36,10 +46,25 @@ function useMatch() {
         .slice(-50),
     );
   }
-  const [balls, setBalls] = useState<Ball[]>([]);
+  const [balls, setBalls] = useState<Ball[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("demo-feed") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    if (balls.length)
+      try {
+        localStorage.setItem("demo-feed", JSON.stringify(balls));
+      } catch {
+        /* Private mode may disable persistence. */
+      }
+  }, [balls]);
   const [online, setOnline] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    let replaceCache = true;
     let seq: number | undefined,
       stopped = false,
       socket: WebSocket,
@@ -69,12 +94,19 @@ function useMatch() {
             "&commentary=1",
         );
         socket.onopen = () => {
+          fetch("/api/matches/demo/summaries")
+            .then((r) => r.json())
+            .then((data) => {
+              if (!stopped) addSummaries(data.summaries);
+            })
+            .catch(() => {});
           setOnline(true);
           setFailed(false);
         };
         socket.onclose = (e) => {
           if (e.code === 1008) {
             seq = undefined;
+            replaceCache = true;
             setBalls([]);
           }
           retry();
@@ -82,9 +114,14 @@ function useMatch() {
         socket.onmessage = (e) => {
           const ball:
             | Ball
+            | Summary
             | (Message & { type: "chat" })
             | { type: "commentary"; ballSeq: number; commentary: string } =
             JSON.parse(e.data);
+          if (ball.type === "summary") {
+            addSummaries([ball]);
+            return;
+          }
           if (ball.type === "commentary") {
             setBalls((old) =>
               old.map((b) =>
@@ -109,7 +146,10 @@ function useMatch() {
             return;
           }
           seq = ball.seq;
-          setBalls((old) => [ball, ...old.slice(0, 35)]);
+          if (replaceCache) {
+            replaceCache = false;
+            setBalls([ball]);
+          } else setBalls((old) => [ball, ...old.slice(0, 35)]);
         };
       } catch {
         retry();
@@ -122,7 +162,7 @@ function useMatch() {
       socket?.close();
     };
   }, []);
-  return { balls, online, failed, messages, merge };
+  return { balls, online, failed, messages, merge, summaries };
 }
 
 export type Session = {
@@ -419,8 +459,8 @@ function App() {
     JSON.parse(sessionStorage.getItem("session") || "null"),
   );
   const dialog = useRef<HTMLDialogElement>(null);
-  const { balls, online, failed, messages, merge } = useMatch();
-  const [tab, setTab] = useState(0);
+  const { balls, online, failed, messages, merge, summaries } = useMatch();
+  const [tab, setTab] = useState(() => (navigator.onLine ? 0 : 1));
   const [night, setNight] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
@@ -481,6 +521,7 @@ function App() {
           >
             {night ? <Sun size={19} /> : <Moon size={19} />}
           </button>
+          <Alerts />
           <Account session={session} setSession={setSession} dialog={dialog} />
         </div>
       </header>
@@ -497,7 +538,7 @@ function App() {
                 <div className="status">
                   <strong role="status" className={online ? "" : "offline"}>
                     <i />
-                    {online ? "Live" : "Reconnecting"}
+                    {online ? "Live" : "Offline"}
                   </strong>{" "}
                   T20 <span>·</span> Simulated match
                 </div>
@@ -587,6 +628,12 @@ function App() {
                 </button>
               </div>
             </section>
+            {!online && (
+              <p className="offline-note" role="status">
+                Saved score · {new Date(b.at).toLocaleString()} · Reconnecting…
+              </p>
+            )}
+            <Recaps summaries={summaries} />
             {replay && <Timeline onClose={() => setReplay(false)} live={b} />}
             <div className="grid">
               {tab === 3 ? (

@@ -56,9 +56,32 @@ Open Ask or POST /api/matches/demo/ask with `{"question":"Who is the top scorer?
 
 After building, run `$env:TEST_LIVE_AI="1"; node test/browser.mjs` in PowerShell with Ollama running to verify live model output in Chrome. The automated suite also injects slow and invalid model replies.
 
-Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
+## Innings recaps and bonus features
+
+- **Innings recaps.** After each innings, expand a recap beneath the score. The scorebook immediately supplies three highlights. Ollama selects the summary wording and lead highlight asynchronously. GET /api/matches/demo/summaries returns the two most recent completed innings, each labeled with its match number.
+- **Offline scorecard.** Visit once online over HTTPS or localhost and wait for a score. The service worker saves the app shell, and the browser keeps the latest public deliveries. Reload offline for the timestamped batting scorecard. The socket reconnects automatically. Only the active innings scorecard is guaranteed offline.
+- **Wicket alerts.** Select the bell, then Enable alerts, to opt in on a supported browser. Repeat to turn them off. The match loops, so alerts continue across demo cycles. The server keeps Web Push keys and subscriptions in the private SQLite database. Use a persistent DB_PATH and configure VAPID_SUBJECT with your contact URL or mailto address. Push depends on notification permission and the browser vendor's service.
+- **Voice input.** In Ask, click Ask by voice, dictate in English and review the transcript before submitting. Browser speech recognition may use the browser vendor’s remote service. Typing remains available.
+
+## Two local instances with Redis
+
+Start a Redis server accessible to both processes. In the project folder set REDIS_URL in the private .env file, e.g. redis://127.0.0.1:6379, and use the same absolute DB_PATH and REDIS_CHANNEL for both processes. Run `npm.cmd start` in the first terminal. Once it is listening, open a second PowerShell terminal in the same directory and run
+
+```powershell
+$env:HUB_ONLY="1"
+$env:PORT="3001"
+npm.cmd start
+```
+
+The second instance shares the local SQLite file. Run exactly one simulator. This configuration supports two processes on one host. Independent hosts require shared database infrastructure. The default single-process mode needs no Redis.
+
+For the isolated cluster test, set TEST_REDIS_URL to a Redis test endpoint or set REDIS_SERVER to a portable redis-server executable path. Run `npm.cmd run test:cluster`. This uses a fresh database, unique channel, 25 clients per server and cross-instance replay. Latencies measured on loopback do not establish public performance.
+
+Production hosting, deployment tests, test logins for judges and broader accessibility checks remain open. Tests exercise the offline reload, simulated voice transcript, Web Push request construction and a synthetic service-worker push. Real microphone recognition and external push delivery require device validation.
 
 ## AI usage log
+
+December 24 — Codex implemented Redis relay, innings summaries, offline caching, opt-in Web Push and voice input. Tested the recap with local Qwen, ran two Node instances against a temporary Redis server, and used simulated browser inputs for voice and notifications.
 
 December 24 — Codex redesigned the match centre, added keyboard-accessible replay and tested light and dark layouts in Chrome. OpenAI image generation created the cricket banner. The bundled WebP is decorative. All live scores and controls are rendered separately.
 

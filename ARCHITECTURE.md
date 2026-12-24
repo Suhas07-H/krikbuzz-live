@@ -18,7 +18,11 @@ One Node process owns the demo. Every 2.5 seconds the timer requests a new outco
 
 ## Replay
 
-GET /api/matches gives the current sequence. The UI initially requests a short tail. On reconnect /ws?matchId=demo&since=N receives stored rows above N in ascending order. The server adds the socket to live delivery immediately after the synchronous replay loop. The client discards duplicates and reconnects on gaps. This relies on synchronous single-process execution.
+GET /api/matches gives the current sequence. The UI initially requests a short tail. On reconnect /ws?matchId=demo&since=N receives stored rows above N in ascending order up to the local sequence. The server adds the socket to live delivery immediately after synchronous replay. The client discards duplicates and reconnects on gaps.
+
+## Two WebSocket hubs
+
+One process runs the simulator timer. Both processes share a local SQLite database in WAL mode and a Redis channel. Writes acquire a transaction before reading the latest delivery. After commit, the writer broadcasts locally and publishes to Redis. Each process ignores its own sender ID. A remote ball event triggers ordered catch-up from SQLite, preventing duplicates and closing sequence gaps. A five-second reconciliation timer repairs missed ball notifications. During Redis outages delivery can therefore exceed one second. Chat, commentary and recap events relay directly. Clients reload history when reconnecting. There is no automatic simulator failover.
 
 ## Predictions
 
@@ -28,13 +32,19 @@ The server checks the next eligible over against the latest delivery, including 
 
 The server authenticates and validates the post, reserves a slot in the account’s rolling ten-second window and awaits Ollama without holding a database transaction. It accepts only an explicit ALLOW verdict and also checks a short list of obvious insults. It rechecks the session before inserting the post into SQLite. Approved messages receive database IDs in moderation completion order. The existing WebSocket carries chat events separately from sequenced deliveries. Clients merge recent history with live messages by ID on reconnect so chat cannot advance the ball cursor.
 
-The room follows the persistent demo match ID across simulator cycles. The limiter is in memory and resets on restart. Multiple servers would need shared limits and event distribution. The local CPU model prioritizes compatibility over throughput.
+The room follows the persistent demo match ID across simulator cycles. SQLite transactions reserve chat attempts across both instances. Auth and question rate limits remain per process. The local CPU model prioritizes compatibility over throughput.
 
 ## AI commentary and answers
 
 Each new delivery includes a factual line before it is inserted. Only after broadcast does a single background worker ask Ollama to compose a clause and ending from that delivery’s allowed phrases. It validates both fields, replaces the payload at the original sequence and sends a commentary event keyed by ballSeq. The client patches that row without moving the delivery cursor. Reconnecting clients requesting commentary=1 also receive available updates for the previous 36 deliveries. A 12-item waiting queue drops the oldest pending work on overload. Timeouts, restarts and dropped jobs leave a score-based line.
 
 Ask reads committed snapshots newest first up to the current cycle boundary and freezes the result before awaiting inference. The supported question patterns determine the statistic. TypeScript computes numbers from the snapshot and supplies verified answer variants. Ollama can select a variant but cannot add an unverified number. Invalid model responses fall back to the computed answer. Unknown scopes receive a refusal. No model-generated SQL is executed.
+
+## Recaps, offline mode and alerts
+
+The final delivery and recap are written together. The model can select an opening and order three verified facts about batting, overs and boundaries. A later event replaces the initial recap by final sequence. Each browser stores public delivery snapshots locally. The versioned service worker cache is restricted to the shell and build assets. API responses, tokens and chat are excluded. The browser converts voice to text before the existing question flow.
+
+Only the writer of a wicket queues an alert. Web Push requests use a persistent VAPID identity. Subscriptions are limited to supported browser push hosts. Expired endpoints returning 404 or 410 are removed. The demo sends in small batches without a durable job queue.
 
 ## Scaling risks
 
