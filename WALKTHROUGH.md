@@ -14,4 +14,9 @@ Open the app in two tabs. Watch the score change together. Then follow one deliv
 
 Run npm.cmd test and find the forged role in test/app.test.ts. Next, trace an over of 1, Wd, 0, 4, 0, 2, 1 on paper. Starting at zero, expect 7 events, 6 legal balls, 9 runs and a run rate of 9.00. Explain why 4.5 overs represents 29 legal balls.
 
-Next lesson: enforce one prediction per user, match cycle, innings and over, even if two tabs submit together.
+## Predict the over
+
+1. Two tabs pick different ranges simultaneously. What stops both scoring? Trace the primary key and INSERT ON CONFLICT in server.ts. One insert succeeds and the other gets HTTP 409.
+2. Why lock on a wide? The fan has already seen an outcome. The over number advances at the first delivery even though the legal ball counter stays unchanged.
+3. Why commit scores before broadcasting? A browser may request the leaderboard as soon as it sees ball six. It should read the settled scores even if the process restarts.
+4. Predict the result of Wd, Nb, 4, 0, 0, 0, 0, 0. Six legal balls plus two extras produce six runs. The three ranges earn 3, 10 and 3 points respectively. Find this example in test/predictions.test.ts.

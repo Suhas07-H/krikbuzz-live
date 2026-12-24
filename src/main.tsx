@@ -13,6 +13,8 @@ import {
 import { teams, type Ball, type Outcome } from "../game.ts";
 import { Stadium } from "./Stadium.tsx";
 import "./style.css";
+import { Predictions } from "./Predictions.tsx";
+import { overRuns } from "../predictions.ts";
 
 function useMatch() {
   const [balls, setBalls] = useState<Ball[]>([]);
@@ -81,15 +83,22 @@ function useMatch() {
   return { balls, online, failed };
 }
 
-type Session = { token: string; user: { name: string; role: string } };
-function Account() {
-  const [session, setSession] = useState<Session | null>(() =>
-    JSON.parse(sessionStorage.getItem("session") || "null"),
-  );
+export type Session = {
+  token: string;
+  user: { id: number; name: string; role: string };
+};
+function Account({
+  session,
+  setSession,
+  dialog,
+}: {
+  session: Session | null;
+  setSession: (s: Session | null) => void;
+  dialog: React.RefObject<HTMLDialogElement | null>;
+}) {
   const [signup, setSignup] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -338,6 +347,10 @@ function Batting({ ball: b, full = false }: { ball: Ball; full?: boolean }) {
   );
 }
 function App() {
+  const [session, setSession] = useState<Session | null>(() =>
+    JSON.parse(sessionStorage.getItem("session") || "null"),
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
   const { balls, online, failed } = useMatch();
   const [full, setFull] = useState(false);
   const b = balls[0];
@@ -364,7 +377,7 @@ function App() {
               </button>
             ))}
           </nav>
-          <Account />
+          <Account session={session} setSession={setSession} dialog={dialog} />
         </div>
       </header>
       <main className="wrap">
@@ -445,19 +458,20 @@ function App() {
                   </div>
                   <div className="foot">
                     Over total
-                    <b>
-                      {b.thisOver.reduce(
-                        (n, v) =>
-                          n +
-                          (v === "W"
-                            ? 0
-                            : Number(v) || (["Wd", "Nb"].includes(v) ? 1 : 0)),
-                        0,
-                      )}{" "}
-                      runs
-                    </b>
+                    <b>{overRuns(b.thisOver)} runs</b>
                   </div>
                 </section>
+                <Predictions
+                  key={session?.token ?? "guest"}
+                  ball={b}
+                  online={online}
+                  session={session}
+                  signIn={() => dialog.current?.showModal()}
+                  expire={() => {
+                    sessionStorage.removeItem("session");
+                    setSession(null);
+                  }}
+                />
                 {!full && <Batting ball={b} />}
               </aside>
             </div>

@@ -5,6 +5,13 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { initial, deliver, randomOutcome, outcomes } from "./game.ts";
 import type { Ball, Outcome } from "./game.ts";
+import {
+  buckets,
+  finished,
+  nextOver,
+  overRuns,
+  points,
+} from "./predictions.ts";
 
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -28,6 +35,13 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS sessions(
    digest TEXT PRIMARY KEY,userId INTEGER REFERENCES users(id),expires INTEGER);
  CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS predictions(
+   cycle INTEGER NOT NULL, innings INTEGER NOT NULL, overNo INTEGER NOT NULL,
+   userId INTEGER NOT NULL REFERENCES users(id),
+   bucket TEXT NOT NULL CHECK(bucket IN ('0-5','6-10','11+')),
+   runs INTEGER, points INTEGER, settledSeq INTEGER,
+   PRIMARY KEY(cycle,innings,overNo,userId));
+ CREATE INDEX IF NOT EXISTS fan_history ON predictions(userId,settledSeq DESC);
 `);
 async function register(
   email: string,
@@ -118,10 +132,39 @@ const last = db
   .prepare("SELECT payload FROM balls ORDER BY seq DESC LIMIT 1")
   .get();
 let current = last ? read(last) : initial();
+function settle(ball: Ball) {
+  if (!finished(ball)) return;
+  const runs = overRuns(ball.thisOver);
+  const update = db.prepare(`UPDATE predictions SET runs=?,points=?,settledSeq=?
+    WHERE cycle=? AND innings=? AND overNo=? AND bucket=? AND settledSeq IS NULL`);
+  for (const bucket of buckets)
+    update.run(
+      runs,
+      points(bucket, runs),
+      ball.seq,
+      ball.cycle,
+      ball.innings,
+      ball.over,
+      bucket,
+    );
+  // An early finish can leave a prediction for an over that never starts.
+  if (ball.done)
+    db.prepare(
+      "DELETE FROM predictions WHERE cycle=? AND innings=? AND overNo>?",
+    ).run(ball.cycle, ball.innings, ball.over);
+}
 function tick(outcome: Outcome = randomOutcome()) {
   const ball = deliver(current, outcome);
   const payload = JSON.stringify(ball);
-  db.prepare("INSERT INTO balls VALUES(?,?)").run(ball.seq, payload);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("INSERT INTO balls VALUES(?,?)").run(ball.seq, payload);
+    settle(ball);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
   current = ball;
   for (const socket of hub.clients) {
     if (socket.readyState === WebSocket.OPEN && ready.has(socket))
@@ -148,6 +191,7 @@ app.get("/api/matches", (_, res) =>
         name: "India vs Australia",
         status: "live",
         latest: current,
+        nextPrediction: nextOver(current),
       },
     ],
   }),
@@ -162,12 +206,70 @@ app.get("/api/matches/demo/balls", (req, res) => {
   if (since < 0) return res.status(400).json({ error: "Invalid sequence" });
   res.json({ balls: history.all(since).map(read) });
 });
-app.post("/api/matches/demo/simulate", (req, res) => {
-  const user = db
+function session(req: express.Request) {
+  return db
     .prepare(
-      "SELECT role FROM sessions JOIN users ON users.id=sessions.userId WHERE digest=? AND expires>?",
+      "SELECT userId,role FROM sessions JOIN users ON users.id=sessions.userId WHERE digest=? AND expires>?",
     )
     .get(sessionKey(req), Date.now());
+}
+app.post("/api/matches/demo/predictions", (req, res) => {
+  const user = session(req);
+  if (!user) return res.status(401).json({ error: "Sign in to predict." });
+  const { innings, over, bucket, cycle } = req.body ?? {};
+  if (
+    ![1, 2].includes(innings) ||
+    !Number.isInteger(over) ||
+    over < 1 ||
+    over > 20 ||
+    !buckets.includes(bucket)
+  )
+    return res
+      .status(400)
+      .json({ error: "Invalid innings, over or run range." });
+  const next = nextOver(current);
+  if (
+    innings !== next.innings ||
+    over !== next.over ||
+    (cycle !== undefined && cycle !== next.cycle)
+  )
+    return res
+      .status(409)
+      .json({ error: "That over is closed. Check the next over." });
+  const result = db
+    .prepare(
+      "INSERT INTO predictions(cycle,innings,overNo,userId,bucket) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+    )
+    .run(next.cycle, innings, over, user.userId, bucket);
+  if (!result.changes)
+    return res.status(409).json({ error: "You already predicted this over." });
+  res.status(201).json({ ...next, bucket });
+});
+app.get("/api/matches/demo/leaderboard", (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const user = session(req);
+  if (req.get("authorization") && !user)
+    return res.status(401).json({ error: "Sign in again." });
+  const leaderboard = db
+    .prepare(
+      `SELECT userId,name,sum(points) AS points, count(*) AS played,
+    sum(points=10) AS exact FROM predictions JOIN users ON users.id=userId
+    WHERE cycle=? AND settledSeq IS NOT NULL GROUP BY userId
+    ORDER BY points DESC, exact DESC,userId ASC`,
+    )
+    .all(current.cycle);
+  const mine = user
+    ? db
+        .prepare(
+          `SELECT cycle, innings, overNo AS "over", bucket, runs, points
+    FROM predictions WHERE userId=? ORDER BY cycle DESC,innings DESC,overNo DESC LIMIT 3`,
+        )
+        .all(user.userId)
+    : [];
+  res.json({ cycle: current.cycle, leaderboard, mine });
+});
+app.post("/api/matches/demo/simulate", (req, res) => {
+  const user = session(req);
   if (!user) return res.status(401).json({ error: "Sign in first." });
   if (user.role !== "admin")
     return res.status(403).json({ error: "Admin only." });
@@ -197,8 +299,16 @@ app.use(((err, req, res, next) => {
     .status(status)
     .json({ error: status >= 500 ? "Server error" : "Invalid request" });
 }) as express.ErrorRequestHandler);
-if (!last) tick();
-setInterval(() => tick(), 2500);
+if (
+  process.env.NODE_ENV === "test" &&
+  process.env.DB_PATH === ":memory:" &&
+  process.env.MANUAL_BALLS === "1"
+) {
+  tick("0");
+} else {
+  if (!last) tick();
+  setInterval(() => tick(), 2500);
+}
 server.listen(
   Number(process.env.PORT || 3000),
   process.env.HOST || "127.0.0.1",

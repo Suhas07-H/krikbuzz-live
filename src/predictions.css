@@ -1,0 +1,111 @@
+.predict,
+.rankings {
+  min-width: 0;
+}
+.predict {
+  background: linear-gradient(145deg, #f2ffdf, #fff 65%);
+  border-color: #d3e6bf;
+}
+.predict p,
+.rankings p,
+.points,
+.hint {
+  margin: 0 22px 14px;
+  font-size: 14px;
+}
+.ranges {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 0 22px 12px;
+}
+.ranges button {
+  background: #fff;
+  color: #07493d;
+  border: 1px solid #aec9ba;
+  border-radius: 11px;
+  min-height: 46px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.ranges button:enabled:hover,
+.ranges button[aria-pressed="true"] {
+  color: #c5fb6d;
+  background: #063f35;
+  border-color: #063f35;
+}
+.ranges button:disabled {
+  cursor: default;
+}
+.hint,
+.points,
+.rankings p {
+  font-size: 13px;
+  color: #49605c;
+}
+.hint button,
+.rankings button {
+  padding: 0;
+  color: #006e51;
+}
+.points b {
+  color: #007455;
+}
+.rankings ol {
+  padding: 0;
+  margin: 0;
+}
+.rankings li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.rankings li strong {
+  overflow-wrap: anywhere;
+}
+.rankings li b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.rankings li span {
+  min-width: 26px;
+  text-align: center;
+  padding: 4px;
+  border-radius: 7px;
+  background: #eef3ef;
+  font-weight: 700;
+}
+.rankings li:first-child span {
+  background: #ffe9a0;
+}
+.rankings .me {
+  background: #edfcf2;
+}
+.rankings button {
+  margin: 14px auto;
+}
+@media (max-width: 780px) {
+  .over {
+    order: -3;
+  }
+  .predict {
+    order: -2;
+  }
+  .rankings {
+    order: -1;
+  }
+  .predict p,
+  .rankings p,
+  .points,
+  .hint,
+  .ranges {
+    margin-inline: 14px;
+  }
+  .predict .bar {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+}

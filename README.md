@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A simulated India vs Australia T20 match centre. Day 1 local build, December 21.
+A simulated India vs Australia T20 match centre with live scores, predictions and a fan leaderboard.
 
 ## Run locally
 
@@ -26,8 +26,18 @@ Watch as a guest or use Sign in → Create account. For a local admin test, copy
 
 Working locally: health, signup, login, logout, roles, demo simulation, current innings batting table, filtered feed, legal-ball scoring, WebSocket replay and live delivery. Scoreboard uses the latest 36 deliveries of the active innings for its visible feed. All deliveries remain in SQLite. The simulator uses a fixed batting order, simple rotation and single-run extras. It does not model full cricket laws such as free hits or run-outs. Delivery descriptions are deterministic.
 
-Still to build: predictions, leaderboard, chat, AI moderation, commentary and grounded Q&A. Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
+## Predict the over
+
+Sign in and choose a range for the next over. The first delivery locks entries, even a wide. Picks survive reloads. An exact range earns 10 points, an adjacent one earns 3 and the opposite extreme earns 0. Extras count. A shortened final over scores on its actual runs. Picks for overs that never begin are discarded.
+
+- GET /api/matches includes nextPrediction. Overs and innings start at 1.
+- POST /api/matches/demo/predictions with a bearer token and `{"innings":1,"over":2,"bucket":"6-10"}` when over 2 is next. Valid buckets are `0-5`, `6-10` and `11+`. The UI also sends the optional cycle to reject stale picks. Success returns 201. Invalid data returns 400, missing login 401 and duplicate or closed picks 409.
+- GET /api/matches/demo/leaderboard returns the match cycle and ranked fans. With a bearer token, mine includes your last three picks. Each new demo match starts fresh standings. Ties use exact hits then user ID.
+
+Still to build: chat, AI moderation, commentary and grounded Q&A. Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
 
 ## AI usage log
+
+December 24 — Codex added prediction storage, scoring, standings, UI and tests. Automated checks cover duplicate requests, a wide opening the over, a shortened chase, new matches and browser reloads.
 
 December 21 — Codex generated the initial implementation, stadium SVG, tests and documentation from the supplied brief. Browser testing caught the signup mode persisting after logout. Codex reset it and reran the test. Suhas should review each module, run the exercises and record subsequent changes here before submission.

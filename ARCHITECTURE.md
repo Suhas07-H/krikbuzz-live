@@ -1,7 +1,7 @@
 # Local architecture
 
 ```text
-React ── HTTP ──> Express ──> SQLite users, sessions, balls
+React ── HTTP ──> Express ──> SQLite users, sessions, balls, predictions
   ↑                   ↑
   └── WebSocket ── broadcast after insert
                       ↑
@@ -19,6 +19,10 @@ One Node process owns the demo. Every 2.5 seconds the timer requests a new outco
 ## Replay
 
 GET /api/matches gives the current sequence. The UI initially requests a short tail. On reconnect /ws?matchId=demo&since=N receives stored rows above N in ascending order. The server adds the socket to live delivery immediately after the synchronous replay loop. The client discards duplicates and reconnects on gaps. This relies on synchronous single-process execution.
+
+## Predictions
+
+The server checks the next eligible over against the latest delivery, including extras. One SQLite primary key per cycle, innings, over and user prevents duplicate submissions. The single simulator writes the last delivery and settles all pending picks in one transaction. The WebSocket broadcast follows commit. Clients refresh standings on over boundaries and reconnect. This keeps private picks out of the shared stream. At higher traffic, cache the public standings separately to avoid simultaneous aggregation requests.
 
 ## Scaling risks
 
