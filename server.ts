@@ -262,6 +262,20 @@ function session(req: express.Request) {
     )
     .get(sessionKey(req), Date.now());
 }
+function currentMatch() {
+  const snapshot: Ball[] = [];
+  for (const row of db
+    .prepare("SELECT payload FROM balls ORDER BY seq DESC")
+    .iterate()) {
+    const ball = read(row);
+    if (ball.cycle !== current.cycle) break;
+    snapshot.push(ball);
+  }
+  return snapshot.reverse();
+}
+app.get("/api/matches/demo/timeline", (_, res) => {
+  res.set("Cache-Control", "no-store").json({ balls: currentMatch() });
+});
 const askLimit = chatLimiter();
 app.post("/api/matches/demo/ask", async (req, res) => {
   const question = req.body?.question;
@@ -281,17 +295,10 @@ app.post("/api/matches/demo/ask", async (req, res) => {
         .json({ error: "Please wait " + retry + "s before asking again." });
   }
   // Scan only the latest demo cycle. The descending primary key stops at its boundary.
-  const snapshot: Ball[] = [];
-  for (const row of db
-    .prepare("SELECT payload FROM balls ORDER BY seq DESC")
-    .iterate()) {
-    const ball = read(row);
-    if (ball.cycle !== current.cycle) break;
-    snapshot.push(ball);
-  }
+  const snapshot = currentMatch();
   const { seq, cycle, overs, innings } = current;
   res.json({
-    ...(await ask(question, snapshot.reverse())),
+    ...(await ask(question, snapshot)),
     seq,
     cycle,
     overs,

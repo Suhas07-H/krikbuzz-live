@@ -1,6 +1,12 @@
 # Krikbuzz Live
 
-A simulated India vs Australia T20 match centre with live scores, predictions and a fan leaderboard.
+A simulated India vs Australia T20 match centre with live scores, interactive replay, fan predictions, chat and scorebook-backed AI answers.
+
+## Explore the match
+
+Open **Match replay** next to the delivery markers. Choose an innings, jump to a four, six or wicket, or select an over in the chart. Move the slider with the arrow keys. Home and End visit the first and most recent saved delivery. The live feed continues in the background. Press Escape or **Return to live** to see the latest score.
+
+The theme switch remembers your choice on this browser. Reduced motion follows your device setting. Enable optional score announcements at the end of the page. The delivery filters let you focus on boundaries or wickets.
 
 ## Run locally
 
@@ -19,12 +25,12 @@ Watch as a guest or use Sign in → Create account. For a local admin test, copy
 ## Checks
 
 - `npm.cmd test` runs scoring, auth, role, replay and 50-client checks on a fresh in-memory server.
-- `node test/browser.mjs` after building requires installed Chrome. It starts an isolated server, checks layouts, signup, logout and login, and writes temporary screenshots under dist. Rebuild before deploying.
+- `node test/browser.mjs` after building requires installed Chrome. It starts an isolated server, checks six widths, auth, predictions, theme persistence, keyboard replay, live updates and error recovery, and writes screenshots under playwright-report.
 - [Walkthrough practice](WALKTHROUGH.md) and [architecture](ARCHITECTURE.md).
 
 ## Scope
 
-Working locally: health, signup, login, logout, roles, demo simulation, current innings batting table, filtered feed, legal-ball scoring, WebSocket replay and live delivery. Scoreboard uses the latest 36 deliveries of the active innings for its visible feed. All deliveries remain in SQLite. The simulator uses a fixed batting order, simple rotation and single-run extras. It does not model full cricket laws such as free hits or run-outs. Delivery descriptions are deterministic.
+Working locally: health, signup, login, logout, roles, demo simulation, current innings batting table, filtered feed, legal-ball scoring, WebSocket replay and live delivery. The visible feed shows up to 36 deliveries from the active innings. All deliveries remain in SQLite. The simulator uses a fixed batting order, simple rotation and single-run extras. It does not model full cricket laws such as free hits or run-outs.
 
 ## Predict the over
 
@@ -53,6 +59,8 @@ After building, run `$env:TEST_LIVE_AI="1"; node test/browser.mjs` in PowerShell
 Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
 
 ## AI usage log
+
+December 24 — Codex redesigned the match centre, added keyboard-accessible replay and tested light and dark layouts in Chrome. OpenAI image generation created the cricket banner. The bundled WebP is decorative. All live scores and controls are rendered separately.
 
 December 24 — Codex implemented M6, including constrained Qwen commentary and scorebook-backed answers. Early model tests confused some question types. The server now verifies scope before sending answer choices and checks all returned fields. Tests include fabricated statistics, delayed inference and replay.
 

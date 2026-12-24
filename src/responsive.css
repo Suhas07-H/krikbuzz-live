@@ -1,0 +1,529 @@
+[data-theme="dark"] {
+  color-scheme: dark;
+  --panel: #142722;
+  --line: #304740;
+  --edge: #2b453e;
+  --ink: #e9fff5;
+  --green: #8ee9c4;
+  --muted: #b2c6bf;
+  --wash: #203a32;
+  background: #0a1916;
+  color: #e9fff5;
+}
+[data-theme="dark"]
+  :is(
+    dialog,
+    .messages article,
+    .ask,
+    .examples button,
+    .ask form,
+    input,
+    .ranges button
+  ) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: #4a675c;
+}
+[data-theme="dark"]
+  :is(
+    .predict,
+    .messages,
+    .messages .own,
+    .rankings .me,
+    thead th,
+    .rankings li span
+  ) {
+  background: var(--wash);
+}
+[data-theme="dark"]
+  :is(.hint, .points, .rankings p, .ask p, .first, .bar > b, .messages time) {
+  color: var(--muted);
+}
+[data-theme="dark"]
+  :is(
+    .predict .bar > b,
+    .row .chip:not(.c4, .c6, .cW, .cNb, .cWd),
+    .rankings li:first-child span
+  ) {
+  color: #153d2b;
+}
+[data-theme="dark"]
+  :is(
+    .points b,
+    .hint button,
+    .rankings button,
+    .chat .bar span,
+    .first strong
+  ) {
+  color: var(--green);
+}
+[data-theme="dark"] :is(.logo svg, .logo) {
+  color: #dbffea;
+}
+[data-theme="dark"] .logo svg {
+  color: #008a64;
+}
+[data-theme="dark"]
+  :is(
+    .sign,
+    .predict .ranges button[aria-pressed="true"],
+    .predict .ranges button:enabled:hover,
+    .chart button[aria-pressed="true"] span
+  ) {
+  background: var(--lime);
+  color: #06362c;
+}
+[data-theme="dark"] [role="alert"] {
+  color: #ffa6a6;
+}
+@media (max-width: 1060px) {
+  .head {
+    gap: 12px;
+  }
+  .head nav {
+    gap: 14px;
+  }
+  .head nav button {
+    gap: 5px;
+  }
+  .head nav button svg {
+    display: none;
+  }
+  .user strong {
+    max-width: 62px;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(330px, 1fr);
+    gap: 15px;
+  }
+  .bar,
+  .row,
+  .foot,
+  h2 {
+    padding: 16px;
+  }
+  .row {
+    gap: 12px;
+  }
+  .score {
+    padding-left: 28px;
+  }
+  .art {
+    width: 75%;
+    object-position: 38% 20%;
+  }
+}
+@media (max-width: 860px) {
+  .wrap {
+    width: 94%;
+  }
+  .logo {
+    font-size: 23px;
+  }
+  .logo svg {
+    width: 34px;
+  }
+  .head nav {
+    gap: 10px;
+  }
+  .art {
+    width: 87%;
+    right: -10%;
+  }
+  .score {
+    background: linear-gradient(
+      90deg,
+      #002019 0%,
+      #002019ba 38%,
+      transparent 65%
+    );
+  }
+}
+@media (max-width: 780px) {
+  .head {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .theme {
+    margin-left: auto;
+    margin-right: 10px;
+    width: 36px;
+    height: 36px;
+  }
+  .head .sign {
+    padding: 9px 15px;
+    font-size: 13px;
+  }
+  .head nav {
+    order: 3;
+    width: 100%;
+    height: 50px;
+    margin-top: 6px;
+    justify-content: space-between;
+  }
+  .head nav button svg {
+    display: block;
+  }
+  .head nav button {
+    gap: 6px;
+  }
+  .hero {
+    margin-top: 15px;
+    border-radius: 17px;
+  }
+  .score {
+    padding: 21px 22px;
+  }
+  .score h1 {
+    font-size: 22px;
+  }
+  .total > b {
+    font-size: 82px;
+  }
+  .overstrip {
+    padding: 13px 20px;
+    gap: 15px;
+  }
+  .chips {
+    gap: 6px;
+  }
+  .chips .chip {
+    height: 30px;
+    width: 30px;
+    font-size: 13px;
+  }
+  .overlabel {
+    font-size: 14px;
+  }
+  .rewind {
+    padding: 9px 12px;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+    margin: 15px 0 24px;
+  }
+  aside {
+    display: contents;
+  }
+  .grid .predict {
+    order: -2;
+  }
+  .grid .batting,
+  .grid .chat,
+  .grid .ask {
+    order: -4;
+  }
+  .grid aside .batting {
+    order: 1;
+  }
+  .grid .rankings {
+    order: 2;
+  }
+  .feed {
+    max-height: 620px;
+    overflow: auto;
+  }
+  .feed .bar {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 1;
+  }
+  .predict .bar {
+    padding-bottom: 10px;
+  }
+  .predict .points {
+    margin-bottom: 12px;
+  }
+  .predict .ranges {
+    margin-bottom: 10px;
+  }
+  th:first-child {
+    padding-left: 12px;
+  }
+  tr > :last-child {
+    padding-right: 12px;
+  }
+  th,
+  td {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .wrap {
+    width: calc(100% - 28px);
+  }
+  .head nav button {
+    font-size: 13px;
+  }
+  .head nav button svg {
+    width: 15px;
+  }
+  .art {
+    height: calc(100% - 64px);
+    width: 130%;
+    right: -30%;
+    object-position: 50% top;
+  }
+  .score {
+    padding: 18px;
+    background:
+      linear-gradient(90deg, #002019 0%, #002019b8 41%, transparent 75%),
+      linear-gradient(0deg, #002019cf, transparent 42%);
+  }
+  .status {
+    font-size: 10px;
+    letter-spacing: 0.1px;
+    gap: 5px;
+  }
+  .status strong {
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  .score h1 {
+    font-size: 18px;
+    gap: 6px;
+    margin-top: 17px;
+  }
+  .score h1 small {
+    font-size: 13px;
+  }
+  .flag {
+    width: 22px;
+    height: 15px;
+    border-radius: 3px;
+  }
+  .AUS:after {
+    font-size: 6px;
+    left: 2px;
+    text-shadow:
+      10px -6px,
+      13px -9px,
+      14px 0,
+      17px -5px;
+  }
+  .total {
+    gap: 12px;
+    margin: 6px 0 12px;
+  }
+  .total > b {
+    font-size: 70px;
+  }
+  .total > div {
+    margin-top: 8px;
+  }
+  .total strong {
+    font-size: 18px;
+  }
+  .total small,
+  .total span {
+    font-size: 11px;
+    color: white;
+  }
+  .meta {
+    font-size: 12px;
+    gap: 5px;
+    color: white;
+  }
+  .overstrip {
+    padding: 11px 14px;
+    min-height: 64px;
+    gap: 12px;
+  }
+  .overlabel {
+    font-size: 12px;
+  }
+  .overlabel small {
+    font-size: 11px;
+  }
+  .rewind {
+    font-size: 10px;
+    gap: 1px;
+    flex-direction: column;
+    border: none;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+  .rewind span:first-of-type {
+    display: none;
+  }
+  .rewind span:last-child {
+    display: inline;
+  }
+  .rewind svg {
+    width: 19px;
+    height: 19px;
+  }
+  .chips .chip {
+    height: 28px;
+    width: 28px;
+  }
+  .chips {
+    gap: 5px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .row .detail,
+  .row b {
+    font-size: 13px;
+  }
+  .row {
+    gap: 10px;
+    padding: 14px 12px;
+  }
+  .row > small {
+    font-size: 12px;
+    min-width: 25px;
+  }
+  .row > small:last-child {
+    min-width: 34px;
+  }
+  .row .chip {
+    height: 31px;
+    width: 31px;
+  }
+  .row .c0 {
+    font-size: 17px;
+  }
+  .bar,
+  h2 {
+    padding: 15px;
+  }
+  .feed .bar {
+    gap: 9px;
+  }
+  .filters {
+    width: 100%;
+  }
+  .filters button {
+    flex: auto;
+    height: 33px;
+  }
+  .timeline {
+    padding: 18px;
+  }
+  .timeline .close {
+    top: 8px;
+    right: 7px;
+  }
+  .replaybottom .sign {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .scrub button {
+    padding: 9px;
+  }
+}
+@media (max-width: 410px) {
+  .logo {
+    font-size: 21px;
+  }
+  .logo span {
+    font-size: 9px;
+    margin-left: 5px;
+    padding: 3px 4px;
+  }
+  .logo svg {
+    width: 31px;
+  }
+  .head nav button svg {
+    display: none;
+  }
+  .head > .sign {
+    padding: 9px 12px;
+  }
+  .theme {
+    margin-right: 6px;
+  }
+  .score {
+    padding: 16px 13px;
+  }
+  .score h1 {
+    font-size: 16px;
+  }
+  .total > b {
+    font-size: 59px;
+  }
+  .total {
+    gap: 9px;
+  }
+  .total strong {
+    font-size: 16px;
+  }
+  .total small,
+  .total span {
+    font-size: 10px;
+  }
+  .art {
+    right: -39%;
+    width: 139%;
+  }
+  .chips {
+    gap: 4px;
+  }
+  .chips .chip {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  .overstrip {
+    gap: 8px;
+    padding: 10px;
+  }
+  .meta {
+    font-size: 11px;
+  }
+  .user strong {
+    max-width: 45px;
+  }
+  .user button {
+    height: 34px;
+    width: 34px;
+  }
+  table {
+    font-size: 12px;
+  }
+  .overkey span {
+    font-size: 11px;
+  }
+  .jumps button {
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 360px) {
+  .score {
+    background: linear-gradient(
+      90deg,
+      #002019 0%,
+      #002019ba 51%,
+      transparent 84%
+    );
+  }
+  .total > b {
+    font-size: 49px;
+  }
+  .score h1 {
+    gap: 4px;
+    font-size: 15px;
+  }
+  .score .meta {
+    font-size: 10px;
+  }
+  .status strong.offline {
+    font-size: 9px;
+  }
+  .timeline .replaybottom {
+    gap: 4px;
+  }
+  .replaybottom .sign {
+    padding-inline: 8px;
+  }
+}

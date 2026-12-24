@@ -3,11 +3,11 @@
 }
 :root {
   font:
-    15px "Segoe UI",
+    15px "Manrope Variable",
     Arial,
     sans-serif;
   color: #112d2a;
-  background: #f5f7f6;
+  background: #f3f6f4;
   --green: #007455;
   --line: #e6ebe9;
   --muted: #60716f;
@@ -38,81 +38,29 @@ button:hover {
   outline: 3px solid #2996f6;
   outline-offset: 2px;
 }
+
 .wrap {
-  width: min(1096px, 92%);
+  width: min(1160px, 92%);
   margin: auto;
 }
 header,
 .panel {
-  background: white;
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
 .head,
 .logo,
 .head nav,
-.heading,
 .user,
-.status,
-.team,
-.meta,
 .bar,
 h2,
 .foot,
-.chips,
-.row,
-.status strong {
+.row {
   display: flex;
   align-items: center;
 }
-.head {
-  height: 76px;
-  gap: 54px;
-}
-.logo {
-  font: bold italic 26px Arial;
-  letter-spacing: -1.5px;
-  color: #063c34;
-}
-.logo i {
-  width: 29px;
-  height: 29px;
-  margin-right: 9px;
-  border-radius: 100%;
-  background: linear-gradient(
-    130deg,
-    #00a269 42%,
-    white 43% 47%,
-    #00a269 48% 53%,
-    white 54% 58%,
-    #00a269 59%
-  );
-  box-shadow: inset -5px -4px #052d2926;
-}
-.logo span {
-  background: #c5fb6d;
-  margin-left: 7px;
-  font: 800 10px Arial;
-  letter-spacing: 0.6px;
-  padding: 4px 6px;
-  border-radius: 5px;
-  transform: skew(-8deg);
-}
-.head nav {
-  height: 100%;
-  gap: 24px;
-}
-nav button {
-  height: 100%;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  padding: 3px 4px 0;
-}
-nav button[aria-pressed="true"] {
-  color: var(--green);
-  border-color: var(--green);
-}
 .sign {
-  background: #063f35;
+  background: #07392f;
   color: white;
   padding: 11px 19px;
   border-radius: 25px;
@@ -122,141 +70,15 @@ nav button[aria-pressed="true"] {
   background: #006c51;
   color: white;
 }
-.head > .sign,
-.user {
-  margin-left: auto;
-}
 .user strong {
-  max-width: 130px;
+  max-width: 100px;
+  overflow: hidden;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
-}
-.heading {
-  margin: 30px 0 20px;
-  justify-content: space-between;
-}
-h1 {
-  font-size: 30px;
-  letter-spacing: -1.1px;
-  margin: 0;
-}
-h1 span {
-  font-weight: 500;
-  font-size: 0.72em;
-  color: var(--muted);
-}
-.demo {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.demo span {
-  padding: 0 6px;
-}
-.hero {
-  background: #05342d;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: 30px 38px;
-  border-radius: 22px;
-  color: white;
-  min-height: 256px;
-}
-.stadium,
-.hero:after {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: 100%;
-  width: 74%;
-  z-index: -2;
-}
-.hero:after {
-  content: "";
-  width: 100%;
-  z-index: -1;
-  background: linear-gradient(
-    90deg,
-    #05342d 26%,
-    #05342de6 39%,
-    transparent 73%
-  );
-}
-.status {
-  gap: 14px;
-  font-size: 14px;
-  color: #d5e5df;
-}
-.status strong {
-  gap: 6px;
-  font-size: 11px;
-  background: #c2fb68;
-  color: #103528;
-  letter-spacing: 1px;
-  padding: 6px 10px;
-  border-radius: 7px;
-}
-.status .offline {
-  background: #fce295;
-}
-.team {
-  margin: 21px 0 1px;
-  font-size: 21px;
-  font-weight: 600;
-  gap: 10px;
-}
-.team i {
-  width: 32px;
-  height: 21px;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  background: linear-gradient(#ff963e 33%, white 33% 67%, #169854 67%);
-}
-.IND:before {
-  content: "";
-  border-radius: 100%;
-  width: 4px;
-  height: 4px;
-  border: 1px solid navy;
-}
-.team i.AUS {
-  background: #153997;
-}
-.AUS:before {
-  content: "✦ ⋆";
-  font-size: 13px;
-}
-.total {
-  font: bold 76px Arial;
-  letter-spacing: -4px;
-}
-.total span {
-  font:
-    500 22px "Segoe UI",
-    Arial;
-  letter-spacing: 0;
-  color: #d3e7e1;
-}
-.meta {
-  font-size: 14px;
-  color: #e3ece7;
-  gap: 7px;
-  margin-top: 13px;
-}
-.meta b {
-  color: #cbff7d;
-}
-.meta i {
-  height: 15px;
-  border-left: 1px solid #ffffff60;
-  margin: 0 9px;
 }
 .grid {
   display: grid;
-  grid-template-columns: 1.54fr 1fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(360px, 1fr);
   align-items: start;
   gap: 22px;
   margin: 22px 0 50px;
@@ -339,11 +161,7 @@ small:last-child {
   margin-top: 4px;
   font-size: 13px;
 }
-.chips {
-  gap: 10px;
-  padding: 3px 23px 19px;
-  flex-wrap: wrap;
-}
+
 .chip {
   display: grid;
   place-items: center;
@@ -364,7 +182,7 @@ small:last-child {
   color: white;
 }
 .cW {
-  background: #d73b46;
+  background: #bf2847;
   color: white;
 }
 .c0 {
@@ -384,7 +202,7 @@ small:last-child {
   padding-block: 14px;
 }
 .foot b {
-  color: #183632;
+  color: inherit;
 }
 table {
   border-collapse: collapse;
@@ -460,132 +278,4 @@ input {
 }
 .empty {
   padding: 0 23px;
-}
-@media (max-width: 960px) {
-  .grid {
-    grid-template-columns: 1.2fr 1fr;
-    gap: 14px;
-  }
-  .chips {
-    gap: 7px;
-  }
-  .row {
-    gap: 10px;
-  }
-  .hero:after {
-    background: linear-gradient(90deg, #05342d 26%, transparent 95%);
-  }
-}
-@media (max-width: 780px) {
-  .head {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 0;
-    padding-top: 14px;
-  }
-  .head nav {
-    order: 3;
-    width: 100%;
-    height: 48px;
-    margin-top: 4px;
-    font-size: 14px;
-  }
-  .logo {
-    font-size: 22px;
-  }
-  .logo i {
-    width: 24px;
-    height: 24px;
-  }
-  .sign {
-    padding: 9px 14px;
-  }
-  .heading {
-    align-items: start;
-    flex-direction: column;
-    gap: 5px;
-    margin: 20px 0 14px;
-  }
-  h1 {
-    font-size: 24px;
-  }
-  .demo {
-    font-size: 12px;
-  }
-  .grid {
-    display: flex;
-    flex-direction: column;
-    margin-top: 14px;
-    align-items: stretch;
-  }
-  aside {
-    display: contents;
-  }
-  .over {
-    order: -1;
-  }
-  .hero {
-    padding: 20px;
-    min-height: 211px;
-    border-radius: 16px;
-  }
-  .stadium {
-    width: 120%;
-    right: -12%;
-  }
-  .hero:after {
-    background:
-      linear-gradient(90deg, #05342d 10%, #05342dc9 39%, #05342d10 98%),
-      linear-gradient(0deg, #032c26 0%, transparent 40%);
-  }
-  .total {
-    font-size: 52px;
-    letter-spacing: -2px;
-  }
-  .total span {
-    font-size: 16px;
-    color: white;
-  }
-  .team {
-    font-size: 18px;
-    margin-top: 17px;
-  }
-  .meta {
-    font-size: 13px;
-    margin-top: 17px;
-    color: white;
-  }
-  .row,
-  .bar,
-  .foot,
-  h2 {
-    padding: 14px;
-  }
-  .chips {
-    padding: 0 14px 13px;
-  }
-  .row {
-    font-size: 13px;
-    gap: 9px;
-  }
-  .detail,
-  small {
-    font-size: 12px;
-  }
-  .chip {
-    width: 32px;
-    height: 32px;
-  }
-  h2 {
-    font-size: 17px;
-  }
-  th:first-child {
-    padding-left: 12px;
-  }
-  tr > :last-child {
-    padding-right: 12px;
-  }
-  .user strong {
-    max-width: 80px;
-  }
 }

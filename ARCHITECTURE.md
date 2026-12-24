@@ -38,4 +38,6 @@ Ask reads committed snapshots newest first up to the current cycle boundary and 
 
 ## Scaling risks
 
+Match replay uses GET /api/matches/demo/timeline to read a chronological snapshot of the current cycle, including both innings when available. It shares the database query with Ask. The replay slider holds its own index and never writes to the WebSocket cursor. One full T20 match is small enough for an on-demand snapshot here. Larger archives would benefit from pagination and cached over summaries.
+
 Long replays can block the event loop. Slow sockets can grow send queues. Before public scale, bound queues, batch replay with a live-event buffer, check heartbeats, use shared persistent storage and coordinate a single simulator writer. Multiple instances need cross-instance delivery and shared rate limits. Redis Pub/Sub alone cannot recover missed balls. The local 50-client test does not measure public internet latency.

@@ -8,14 +8,23 @@ import {
   LogOut,
   Radio,
   X,
-  Zap,
+  Moon,
+  Sun,
+  MessagesSquare,
+  Sparkles,
+  History,
 } from "lucide-react";
 import { teams, type Ball, type Outcome } from "../game.ts";
-import { Stadium } from "./Stadium.tsx";
+import "@fontsource-variable/manrope/index.css";
+import "@fontsource/barlow-condensed/latin-700.css";
+import { Timeline } from "./Timeline.tsx";
+import cover from "./cover.webp";
 import "./style.css";
 import { AskMatch } from "./AskMatch.tsx";
 import { FanChat, type Message } from "./FanChat.tsx";
 import { Predictions } from "./Predictions.tsx";
+import "./match.css";
+import "./responsive.css";
 import { overRuns } from "../predictions.ts";
 
 function useMatch() {
@@ -255,7 +264,23 @@ function Account({
 }
 function Chip({ value }: { value: Outcome }) {
   return (
-    <span className={"chip c" + value}>{value === "0" ? "•" : value}</span>
+    <span
+      role="img"
+      className={"chip c" + value}
+      aria-label={
+        (
+          {
+            "0": "Dot ball",
+            "1": "One run",
+            Wd: "Wide",
+            Nb: "No ball",
+            W: "Wicket",
+          } as Record<string, string>
+        )[value] ?? value + " runs"
+      }
+    >
+      {value === "0" ? "•" : value}
+    </span>
   );
 }
 function Feed({ balls }: { balls: Ball[] }) {
@@ -274,18 +299,20 @@ function Feed({ balls }: { balls: Ball[] }) {
           <Activity />
           Ball by ball
         </h2>
-        <select
-          aria-label="Filter deliveries"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="All">All balls</option>
-          <option>Boundaries</option>
-          <option>Wickets</option>
-        </select>
+        <div className="filters" role="group" aria-label="Filter deliveries">
+          {["All", "Boundaries", "Wickets"].map((f) => (
+            <button
+              key={f}
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
       </div>
       {!visible.length && (
-        <p className="empty">
+        <p className="empty" role="status">
           No {filter.toLowerCase()} in the last {balls.length} deliveries.
         </p>
       )}
@@ -329,20 +356,24 @@ function Batting({ ball: b, full = false }: { ball: Ball; full?: boolean }) {
   const team = teams[b.innings - 1];
   const ids = full ? team.players.map((_, i) => i) : [b.strike, b.partner];
   return (
-    <section className="panel">
+    <section className="panel batting">
       <h2>
         <ChartNoAxesColumn />
         {full ? team.name + " · Batting" : "At the crease"}
       </h2>
-      <table>
+      <table
+        aria-label={
+          team.name + (full ? " batting scorecard" : " current batters")
+        }
+      >
         <thead>
           <tr>
             <th>Batter</th>
-            <th>R</th>
-            <th>B</th>
+            <th aria-label="Runs">R</th>
+            <th aria-label="Balls faced">B</th>
             <th>4s</th>
             <th>6s</th>
-            <th>SR</th>
+            <th aria-label="Strike rate">SR</th>
           </tr>
         </thead>
         <tbody>
@@ -350,7 +381,7 @@ function Batting({ ball: b, full = false }: { ball: Ball; full?: boolean }) {
             const stats = b.batters[i];
             return (
               <tr key={i}>
-                <th>
+                <th scope="row">
                   {team.players[i]}
                   {i === b.strike && !b.done && (
                     <em aria-label="on strike"> *</em>
@@ -390,6 +421,21 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null);
   const { balls, online, failed, messages, merge } = useMatch();
   const [tab, setTab] = useState(0);
+  const [night, setNight] = useState(
+    () => localStorage.getItem("theme") === "dark",
+  );
+  useEffect(() => {
+    document.documentElement.dataset.theme = night ? "dark" : "light";
+    localStorage.setItem("theme", night ? "dark" : "light");
+  }, [night]);
+  const [replay, setReplay] = useState(false);
+  const [announcements, setAnnouncements] = useState(false);
+  const navigation = [
+    ["Live match", Radio],
+    ["Scorecard", ChartNoAxesColumn],
+    ["Fan chat", MessagesSquare],
+    ["Ask", Sparkles],
+  ] as const;
   const full = tab === 1;
   const b = balls[0];
   const team = b && teams[b.innings - 1];
@@ -398,57 +444,96 @@ function App() {
     : [];
   return (
     <>
+      <a className="skip" href="#match">
+        Skip to score
+      </a>
       <header>
         <div className="wrap head">
           <div className="logo">
-            <i />
+            <svg viewBox="0 0 52 40" aria-hidden="true">
+              <path fill="currentColor" d="M0 13h21l-4 4H5zm4 8h12l-2 4H8z" />
+              <circle cx="32" cy="20" r="18" fill="currentColor" />
+              <path
+                d="M16 28Q34 29 42 5M20 34Q40 31 47 11"
+                fill="none"
+                stroke="#ccfc46"
+                strokeWidth="3.2"
+              />
+            </svg>
             Krikbuzz<span>LIVE</span>
           </div>
-          <nav>
-            {["Live match", "Scorecard", "Fan chat", "Ask"].map((t, i) => (
+          <nav aria-label="Match sections">
+            {navigation.map(([t, Icon], i) => (
               <button
                 key={t}
                 aria-pressed={tab === i}
                 onClick={() => setTab(i)}
               >
+                <Icon size={18} aria-hidden="true" />
                 {t}
               </button>
             ))}
           </nav>
+          <button
+            className="theme"
+            aria-label={night ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={() => setNight(!night)}
+          >
+            {night ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
           <Account session={session} setSession={setSession} dialog={dialog} />
         </div>
       </header>
-      <main className="wrap">
-        <div className="heading">
-          <h1>
-            India <span>vs</span> Australia
-          </h1>
-          <span className="demo">
-            T20 <span>·</span> Simulated match
-          </span>
-        </div>
+      <main id="match" tabIndex={-1} className="wrap">
         {!b ? (
-          <section className="hero" role="status">
+          <section className="hero loading" role="status">
             {failed ? "Connection lost. Retrying…" : "Connecting to the match…"}
           </section>
         ) : (
           <>
-            <section className="hero">
-              <Stadium />
+            <section className="hero" aria-label="Match score">
+              <img className="art" src={cover} alt="" fetchPriority="high" />
               <div className="score">
                 <div className="status">
                   <strong role="status" className={online ? "" : "offline"}>
-                    <Radio size={15} />
-                    {online ? "LIVE" : "RECONNECTING"}
-                  </strong>
-                  {b.innings === 1 ? "1st" : "2nd"} innings
+                    <i />
+                    {online ? "Live" : "Reconnecting"}
+                  </strong>{" "}
+                  T20 <span>·</span> Simulated match
                 </div>
-                <div className="team">
-                  <i className={team.code} />
-                  {team.name}
-                </div>
-                <div className="total">
-                  {b.runs}/{b.wickets} <span>({b.overs} ov)</span>
+                <h1>
+                  <span className="flag IND" />
+                  India <small>vs</small>
+                  <span className="flag AUS" />
+                  Australia
+                </h1>
+                <div
+                  className="total"
+                  role="group"
+                  aria-label={
+                    team.name +
+                    " " +
+                    b.runs +
+                    " for " +
+                    b.wickets +
+                    " after " +
+                    b.overs +
+                    " overs"
+                  }
+                >
+                  <b key={b.seq}>
+                    {b.runs}
+                    <i>/</i>
+                    {b.wickets}
+                  </b>
+                  <div>
+                    <strong>
+                      {b.overs} <small>/ 20 ov</small>
+                    </strong>
+                    <span>
+                      {team.code} · {b.innings === 1 ? "1st" : "2nd"} innings
+                    </span>
+                  </div>
                 </div>
                 <div className="meta">
                   CRR <b>{b.runRate.toFixed(2)}</b>
@@ -463,10 +548,46 @@ function App() {
                           : "India win"
                     : b.target
                       ? `Need ${b.target - b.runs} off ${120 - b.legal} balls`
-                      : "Australia chose to bowl"}
+                      : `India batting · ${120 - b.legal} balls left`}
                 </div>
               </div>
+              <div className="overstrip">
+                <div className="overlabel">
+                  Over {b.over}
+                  <small>
+                    {overRuns(b.thisOver)}{" "}
+                    {overRuns(b.thisOver) === 1 ? "run" : "runs"}
+                  </small>
+                </div>
+                <div
+                  className="chips"
+                  role="group"
+                  aria-label="Deliveries this over"
+                >
+                  {b.thisOver.map((v, i) => (
+                    <Chip key={i} value={v} />
+                  ))}
+                  {Array.from({ length: b.over * 6 - b.legal }, (_, i) => (
+                    <span
+                      aria-hidden="true"
+                      className="chip blank"
+                      key={"blank" + i}
+                    />
+                  ))}
+                </div>
+                <button
+                  className="rewind"
+                  aria-label="Match replay"
+                  aria-haspopup="dialog"
+                  onClick={() => setReplay(true)}
+                >
+                  <History size={17} />
+                  <span>Match replay</span>
+                  <span>Replay</span>
+                </button>
+              </div>
             </section>
+            {replay && <Timeline onClose={() => setReplay(false)} live={b} />}
             <div className="grid">
               {tab === 3 ? (
                 <AskMatch
@@ -493,35 +614,6 @@ function App() {
                 <Feed balls={recent} />
               )}
               <aside>
-                <section className="panel over">
-                  <div className="bar">
-                    <h2>
-                      <Zap />
-                      This over
-                    </h2>
-                    <b>Over {b.over}</b>
-                  </div>
-                  <div className="chips">
-                    {b.thisOver.map((v, i) => (
-                      <Chip value={v} key={i} />
-                    ))}
-                    {Array.from(
-                      {
-                        length:
-                          6 -
-                          b.thisOver.filter((v) => v !== "Wd" && v !== "Nb")
-                            .length,
-                      },
-                      (_, i) => (
-                        <span className="chip blank" key={"blank" + i} />
-                      ),
-                    )}
-                  </div>
-                  <div className="foot">
-                    Over total
-                    <b>{overRuns(b.thisOver)} runs</b>
-                  </div>
-                </section>
                 <Predictions
                   key={session?.token ?? "guest"}
                   ball={b}
@@ -538,6 +630,21 @@ function App() {
             </div>
           </>
         )}
+        <footer className="preferences">
+          <label>
+            <input
+              type="checkbox"
+              checked={announcements}
+              onChange={(e) => setAnnouncements(e.target.checked)}
+            />
+            Announce scores to screen readers
+          </label>
+        </footer>
+        <span className="visually-hidden" role="status">
+          {announcements && b
+            ? `${team.name} ${b.runs} for ${b.wickets} after ${b.overs} overs`
+            : ""}
+        </span>
       </main>
     </>
   );

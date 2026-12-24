@@ -23,22 +23,38 @@ try {
   try {
     const page = await browser.newPage({ baseURL: "http://127.0.0.1:" + port });
     page.setDefaultTimeout(8000);
-    page.on("pageerror", (err) => console.error(err));
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.route("**/api/matches", (route) => route.abort(), { times: 1 });
     await page.goto("http://127.0.0.1:" + port);
+    await page.getByText("Connection lost. Retrying…").waitFor();
     await page.locator(".row").first().waitFor();
-    for (const width of [1280, 375, 320]) {
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1280, 900, 781, 600, 375, 320]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
         width,
       );
-      await page.screenshot({ path: "dist/check-" + width + ".png" });
+      await page.screenshot({
+        path: "playwright-report/check-" + width + ".png",
+      });
       await page.getByText("Scorecard", { exact: true }).click();
       assert.equal(await page.locator("tbody tr").count(), 11);
       await page.getByText("Live match", { exact: true }).click();
     }
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
+    await click("Wickets");
+    await page.getByText(/No wickets/).waitFor();
+    await click("All");
+    await page.route("**/api/matches/demo/timeline", (route) => route.abort(), {
+      times: 1,
+    });
+    await click("Match replay");
+    await click("Retry loading match history");
+    await page.getByText("Ball 1 of 1").waitFor();
+    await click("Return to live");
     await click("Sign in to predict →");
     await click("New here? Create account");
     const fill = async () => {
@@ -70,6 +86,28 @@ try {
     }
     await page.getByText("+10 pts", { exact: true }).waitFor();
     await page.getByText("Your rank #1").waitFor();
+    await click("Match replay");
+    await page.getByLabel("Replay delivery").focus();
+    await page.keyboard.press("Home");
+    await page.getByText("Ball 1 of 12").waitFor();
+    await page.keyboard.press("ArrowRight");
+    await page.getByText("Ball 2 of 12").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".timeline").waitFor({ state: "detached" });
+    await click("Switch to dark mode");
+    await page.reload();
+    await page.getByRole("button", { name: "Switch to light mode" }).waitFor();
+    await page.locator(".row").first().waitFor();
+    await page.screenshot({ path: "playwright-report/night.png" });
+    await page.setViewportSize({ width: 1366, height: 980 });
+    await page.screenshot({ path: "playwright-report/full.png" });
+    await click("Match replay");
+    await page.getByLabel("Replay delivery").waitFor();
+    await page.screenshot({ path: "playwright-report/timeline.png" });
+    await click("Return to live");
+    await click("Switch to light mode");
+    await page.screenshot({ path: "playwright-report/day.png" });
+    await page.setViewportSize({ width: 320, height: 900 });
     await click("Ask");
     await click("Who is the top scorer?");
     await page
@@ -82,7 +120,7 @@ try {
     );
     if (process.env.TEST_LIVE_AI === "1") {
       assert.match(await page.locator(".ask footer").innerText(), /AI/);
-      await page.screenshot({ path: "dist/check-ask.png" });
+      await page.screenshot({ path: "playwright-report/check-ask.png" });
       await click("Live match");
       await page.locator(".ai-mark").first().waitFor();
       await click("Ask");
@@ -110,7 +148,7 @@ try {
       await click("Fan chat");
       await page.getByText("Brilliant six!").waitFor();
       assert.equal(await page.locator(".messages article").count(), 1);
-      await page.screenshot({ path: "dist/check-chat.png" });
+      await page.screenshot({ path: "playwright-report/check-chat.png" });
       console.log(
         "Live Ollama, two browsers, rejected abuse and reloaded history passed",
       );
@@ -119,8 +157,33 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth),
       320,
     );
+    await click("Live match");
+    await click("Match replay");
+    await page.getByText("Ball 12 of 12").waitFor();
+    async function bowl(outcome) {
+      const response = await page.request.post("/api/matches/demo/simulate", {
+        headers: { Authorization: "Bearer " + token },
+        data: { outcome },
+      });
+      assert.ok(response.ok());
+    }
+    await bowl("6");
+    await click("Return to live (+1)");
+    await page.locator(".total b", { hasText: "17/0" }).waitFor();
+    for (const outcome of ["Wd", "4", "W", "Nb", "0", "1"]) await bowl(outcome);
+    await click("Match replay");
+    await click("Last six");
+    await page.getByText("Ball 13 of 19").waitFor();
+    await click("Last wicket");
+    await page.getByText("Ball 16 of 19").waitFor();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 375, height: 920 });
+    await page.screenshot({ path: "playwright-report/mobile-end.png" });
+    await page.setViewportSize({ width: 1366, height: 980 });
+    await page.screenshot({ path: "playwright-report/desktop-end.png" });
+    assert.deepEqual(errors, []);
     console.log(
-      "Browser auth, layouts, persisted prediction and live rank passed",
+      "Browser tests passed: auth, layouts, predictions, rank, theme, keyboard replay, highlights, live return, loading, empty and retry states",
     );
   } finally {
     await browser.close();

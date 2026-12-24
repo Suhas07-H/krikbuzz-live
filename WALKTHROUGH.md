@@ -34,3 +34,9 @@ Run npm.cmd test and find the forged role in test/app.test.ts. Next, trace an ov
 2. Can the model invent a top score? Read calculate and choose in match-ai.ts. The server counts runs off the bat, excludes extras, handles ties and limits the model to verified answer variants. An injected answer of 999 runs is rejected in test/ai.test.ts.
 3. Why show the sequence with an answer? A fan can ask at 0/0 and see a six before the response arrives. The answer describes the original snapshot.
 4. Explain a limitation. The English question patterns cover a fixed list of stats. A valid but unfamiliar paraphrase may be refused. A slow or offline model leaves deterministic commentary visible.
+
+## Match replay and accessibility
+
+1. Open Replay and use Home, then ArrowRight. Why does the score change without sending another request? The browser holds a snapshot of this match and moves an index through it.
+2. Wait for two live balls, then press Escape. The replay dialog closes and the live score has already advanced. Explain why the replay index and the socket sequence must stay independent.
+3. Demo the empty wickets filter, keyboard navigation, theme switch and optional screen-reader score announcements. Explain why score announcements are opt-in during a fast simulation.
