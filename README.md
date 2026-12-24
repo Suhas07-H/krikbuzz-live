@@ -34,9 +34,19 @@ Sign in and choose a range for the next over. The first delivery locks entries, 
 - POST /api/matches/demo/predictions with a bearer token and `{"innings":1,"over":2,"bucket":"6-10"}` when over 2 is next. Valid buckets are `0-5`, `6-10` and `11+`. The UI also sends the optional cycle to reject stale picks. Success returns 201. Invalid data returns 400, missing login 401 and duplicate or closed picks 409.
 - GET /api/matches/demo/leaderboard returns the match cycle and ranked fans. With a bearer token, mine includes your last three picks. Each new demo match starts fresh standings. Ties use exact hits then user ID.
 
-Still to build: chat, AI moderation, commentary and grounded Q&A. Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
+## Fan chat and AI moderation
+
+Run Ollama on the server and install the model with `ollama pull qwen3:1.7b` if missing. Check with `ollama list`. The app uses the local Ollama chat endpoint by default. See .env.example for overrides. A deployed server needs its own reachable model endpoint. Keep it private. Chat sends the display name and proposed message to that endpoint.
+
+Guests can read the latest 50 posts from GET /api/matches/demo/chat. Sign in to POST `{"text":"Great shot!"}` with the bearer token. The limit is 280 characters and five valid submission attempts per account per rolling ten seconds, including blocked attempts. Success returns 201. Invalid input returns 400, no login 401, rejected content 422 and excess attempts 429 with Retry-After. A missing, invalid or timed-out model response returns 503 and the post stays private. Automated moderation can make mistakes.
+
+Run `npm.cmd test` for deterministic moderation tests with a local stub. After building, use `$env:TEST_LIVE_CHAT="1"; node test/browser.mjs` in PowerShell for the real model check across two browser sessions. The app test uses a separate in-memory database.
+
+Still to build: AI commentary and grounded Q&A. Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
 
 ## AI usage log
+
+December 24 — Codex implemented M5 chat, limits and moderation. GPU warm-up timed out on the development machine. CPU inference worked with Qwen3 1.7B. A two-browser check verified approval, rejection and history after reload. Larger moderation evaluations remain open.
 
 December 24 — Codex added prediction storage, scoring, standings, UI and tests. Automated checks cover duplicate requests, a wide opening the over, a shortened chase, new matches and browser reloads.
 

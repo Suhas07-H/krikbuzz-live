@@ -1,4 +1,5 @@
 import express from "express";
+import { chatLimiter, moderate } from "./moderation.ts";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
@@ -35,6 +36,10 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS sessions(
    digest TEXT PRIMARY KEY,userId INTEGER REFERENCES users(id),expires INTEGER);
  CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS chat(
+   id INTEGER PRIMARY KEY,matchId TEXT NOT NULL,userId INTEGER NOT NULL REFERENCES users(id),
+   name TEXT NOT NULL,text TEXT NOT NULL,at INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS chat_history ON chat(matchId,id);
  CREATE TABLE IF NOT EXISTS predictions(
    cycle INTEGER NOT NULL, innings INTEGER NOT NULL, overNo INTEGER NOT NULL,
    userId INTEGER NOT NULL REFERENCES users(id),
@@ -166,11 +171,14 @@ function tick(outcome: Outcome = randomOutcome()) {
     throw error;
   }
   current = ball;
+  broadcast(payload);
+  return ball;
+}
+function broadcast(payload: string) {
   for (const socket of hub.clients) {
     if (socket.readyState === WebSocket.OPEN && ready.has(socket))
       socket.send(payload);
   }
-  return ball;
 }
 const ready = new WeakSet<WebSocket>();
 function cursor(value: unknown) {
@@ -209,10 +217,63 @@ app.get("/api/matches/demo/balls", (req, res) => {
 function session(req: express.Request) {
   return db
     .prepare(
-      "SELECT userId,role FROM sessions JOIN users ON users.id=sessions.userId WHERE digest=? AND expires>?",
+      "SELECT userId,role,name FROM sessions JOIN users ON users.id=sessions.userId WHERE digest=? AND expires>?",
     )
     .get(sessionKey(req), Date.now());
 }
+const checkChatLimit = chatLimiter();
+const room = "demo";
+app.get("/api/matches/demo/chat", (_, res) => {
+  const messages = db
+    .prepare("SELECT * FROM chat WHERE matchId=? ORDER BY id DESC LIMIT 50")
+    .all(room)
+    .reverse();
+  res.set("Cache-Control", "no-store").json({ messages });
+});
+app.post("/api/matches/demo/chat", async (req, res) => {
+  const user = session(req);
+  if (!user) return res.status(401).json({ error: "Sign in to chat." });
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (
+    !text.replace(/\p{Cf}/gu, "").trim() ||
+    text.length > 280 ||
+    /\p{Cc}/u.test(text)
+  )
+    return res
+      .status(400)
+      .json({ error: "Enter one line of up to 280 characters." });
+  const retry = checkChatLimit(Number(user.userId), Date.now());
+  if (retry)
+    return res
+      .set("Retry-After", String(retry))
+      .status(429)
+      .json({
+        error: "Five messages per 10 seconds. Try again in " + retry + "s.",
+      });
+  try {
+    if (!(await moderate(String(user.name), text)))
+      return res
+        .status(422)
+        .json({
+          error: "Please keep your message and display name respectful.",
+        });
+  } catch {
+    return res
+      .status(503)
+      .json({
+        error: "Moderation is unavailable. Message not posted. Please retry.",
+      });
+  }
+  if (!session(req))
+    return res.status(401).json({ error: "Sign in again to chat." });
+  const message = db
+    .prepare(
+      "INSERT INTO chat(matchId,userId,name,text,at) VALUES(?,?,?,?,?) RETURNING *",
+    )
+    .get(room, user.userId, user.name, text, Date.now());
+  broadcast(JSON.stringify({ type: "chat", ...message }));
+  res.status(201).json(message);
+});
 app.post("/api/matches/demo/predictions", (req, res) => {
   const user = session(req);
   if (!user) return res.status(401).json({ error: "Sign in to predict." });

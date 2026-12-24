@@ -70,6 +70,31 @@ try {
     }
     await page.getByText("+10 pts", { exact: true }).waitFor();
     await page.getByText("Your rank #1").waitFor();
+    await click("Fan chat");
+    await page.getByText("Start the conversation").waitFor();
+    if (process.env.TEST_LIVE_CHAT === "1") {
+      const peer = await browser.newPage();
+      await peer.goto("http://127.0.0.1:" + port);
+      await peer.getByRole("button", { name: "Fan chat", exact: true }).click();
+      await peer.getByText("Start the conversation").waitFor();
+      const input = page.getByLabel("Chat message");
+      await input.fill("Brilliant six!");
+      await click("Send message");
+      await peer.getByText("Brilliant six!").waitFor({ timeout: 35000 });
+      await input.fill("You are a worthless piece of trash");
+      await click("Send message");
+      await page.getByRole("alert").waitFor({ timeout: 35000 });
+      assert.match(await page.getByRole("alert").innerText(), /respectful/);
+      assert.equal(await peer.locator(".messages article").count(), 1);
+      await page.reload();
+      await click("Fan chat");
+      await page.getByText("Brilliant six!").waitFor();
+      assert.equal(await page.locator(".messages article").count(), 1);
+      await page.screenshot({ path: "dist/check-chat.png" });
+      console.log(
+        "Live Ollama, two browsers, rejected abuse and reloaded history passed",
+      );
+    }
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
       320,

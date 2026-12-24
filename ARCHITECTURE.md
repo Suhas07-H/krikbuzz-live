@@ -24,6 +24,12 @@ GET /api/matches gives the current sequence. The UI initially requests a short t
 
 The server checks the next eligible over against the latest delivery, including extras. One SQLite primary key per cycle, innings, over and user prevents duplicate submissions. The single simulator writes the last delivery and settles all pending picks in one transaction. The WebSocket broadcast follows commit. Clients refresh standings on over boundaries and reconnect. This keeps private picks out of the shared stream. At higher traffic, cache the public standings separately to avoid simultaneous aggregation requests.
 
+## Fan chat
+
+The server authenticates and validates the post, reserves a slot in the account’s rolling ten-second window and awaits Ollama without holding a database transaction. It accepts only an explicit ALLOW verdict and also checks a short list of obvious insults. It rechecks the session before inserting the post into SQLite. Approved messages receive database IDs in moderation completion order. The existing WebSocket carries chat events separately from sequenced deliveries. Clients merge recent history with live messages by ID on reconnect so chat cannot advance the ball cursor.
+
+The room follows the persistent demo match ID across simulator cycles. The limiter is in memory and resets on restart. Multiple servers would need shared limits and event distribution. The local CPU model prioritizes compatibility over throughput.
+
 ## Scaling risks
 
 Long replays can block the event loop. Slow sockets can grow send queues. Before public scale, bound queues, batch replay with a live-event buffer, check heartbeats, use shared persistent storage and coordinate a single simulator writer. Multiple instances need cross-instance delivery and shared rate limits. Redis Pub/Sub alone cannot recover missed balls. The local 50-client test does not measure public internet latency.

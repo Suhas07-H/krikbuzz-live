@@ -13,10 +13,19 @@ import {
 import { teams, type Ball, type Outcome } from "../game.ts";
 import { Stadium } from "./Stadium.tsx";
 import "./style.css";
+import { FanChat, type Message } from "./FanChat.tsx";
 import { Predictions } from "./Predictions.tsx";
 import { overRuns } from "../predictions.ts";
 
 function useMatch() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  function merge(incoming: Message[]) {
+    setMessages((prev) =>
+      Array.from(new Map([...prev, ...incoming].map((m) => [m.id, m])).values())
+        .sort((a, b) => a.id - b.id)
+        .slice(-50),
+    );
+  }
   const [balls, setBalls] = useState<Ball[]>([]);
   const [online, setOnline] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -60,7 +69,11 @@ function useMatch() {
           retry();
         };
         socket.onmessage = (e) => {
-          const ball: Ball = JSON.parse(e.data);
+          const ball: Ball | (Message & { type: "chat" }) = JSON.parse(e.data);
+          if (ball.type === "chat") {
+            merge([ball]);
+            return;
+          }
           if (ball.type !== "ball" || ball.seq <= seq!) return;
           if (ball.seq !== seq! + 1) {
             socket.close();
@@ -80,7 +93,7 @@ function useMatch() {
       socket?.close();
     };
   }, []);
-  return { balls, online, failed };
+  return { balls, online, failed, messages, merge };
 }
 
 export type Session = {
@@ -351,8 +364,9 @@ function App() {
     JSON.parse(sessionStorage.getItem("session") || "null"),
   );
   const dialog = useRef<HTMLDialogElement>(null);
-  const { balls, online, failed } = useMatch();
-  const [full, setFull] = useState(false);
+  const { balls, online, failed, messages, merge } = useMatch();
+  const [tab, setTab] = useState(0);
+  const full = tab === 1;
   const b = balls[0];
   const team = b && teams[b.innings - 1];
   const recent = b
@@ -367,11 +381,11 @@ function App() {
             Krikbuzz<span>LIVE</span>
           </div>
           <nav>
-            {["Live match", "Scorecard"].map((t, i) => (
+            {["Live match", "Scorecard", "Fan chat"].map((t, i) => (
               <button
                 key={t}
-                aria-pressed={full === !!i}
-                onClick={() => setFull(!!i)}
+                aria-pressed={tab === i}
+                onClick={() => setTab(i)}
               >
                 {t}
               </button>
@@ -430,7 +444,24 @@ function App() {
               </div>
             </section>
             <div className="grid">
-              {full ? <Batting ball={b} full /> : <Feed balls={recent} />}
+              {tab === 2 ? (
+                <FanChat
+                  key={session?.user.id ?? 0}
+                  session={session}
+                  messages={messages}
+                  merge={merge}
+                  online={online}
+                  signIn={() => dialog.current?.showModal()}
+                  expire={() => {
+                    sessionStorage.removeItem("session");
+                    setSession(null);
+                  }}
+                />
+              ) : full ? (
+                <Batting ball={b} full />
+              ) : (
+                <Feed balls={recent} />
+              )}
               <aside>
                 <section className="panel over">
                   <div className="bar">

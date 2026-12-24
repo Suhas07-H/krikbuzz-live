@@ -1,0 +1,101 @@
+.chat {
+  min-width: 0;
+}
+.chat .bar span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #007455;
+}
+.messages {
+  overflow: auto;
+  height: clamp(220px, 38vh, 420px);
+  background: #f6f9f8;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.first {
+  margin: auto;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #536e66;
+  font-size: 14px;
+}
+.first strong {
+  font-size: 17px;
+  color: #164f44;
+}
+.messages article {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 15px 15px 15px 2px;
+  align-self: flex-start;
+  max-width: 88%;
+  overflow-wrap: anywhere;
+}
+.messages .own {
+  align-self: flex-end;
+  background: #e1f9d9;
+  border-radius: 15px 15px 2px;
+}
+.messages article div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--green);
+}
+.messages time {
+  white-space: nowrap;
+  font-size: 11px;
+  color: #486660;
+}
+.messages p {
+  margin: 5px 0 0;
+  line-height: 1.45;
+}
+.chat form {
+  padding: 16px;
+  gap: 9px;
+}
+.compose {
+  display: flex;
+  gap: 8px;
+}
+.compose input {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+}
+.compose button {
+  border-radius: 12px;
+  padding: 0 14px;
+}
+.compose button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.chat > button,
+.chat > p {
+  margin: 14px auto;
+  text-align: center;
+}
+@media (max-width: 780px) {
+  .chat {
+    order: -4;
+  }
+  .head nav {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .chat .bar {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}
