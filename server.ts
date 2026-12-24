@@ -81,6 +81,8 @@ if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
   );
 }
 const app = express();
+// Only enable when Caddy is the sole public entry point.
+if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 const server = createServer(app);
 const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 2048 });
 app.disable("x-powered-by");

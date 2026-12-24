@@ -77,9 +77,31 @@ The second instance shares the local SQLite file. Run exactly one simulator. Thi
 
 For the isolated cluster test, set TEST_REDIS_URL to a Redis test endpoint or set REDIS_SERVER to a portable redis-server executable path. Run `npm.cmd run test:cluster`. This uses a fresh database, unique channel, 25 clients per server and cross-instance replay. Latencies measured on loopback do not establish public performance.
 
+## Linux deployment
+
+Use a single Linux VM with Docker Engine and Compose v2. Start with 2 vCPUs, 4 GB RAM and at least 20 GB free storage. Benchmark Qwen under load and monitor disk usage. Point a DNS hostname at the VM and allow public TCP 80 and 443. Restrict SSH to the operator. Only Caddy publishes ports. Keep Node private because it trusts one proxy in this configuration.
+
+From a clean checkout on the VM, set DOMAIN in a private .env file to the bare hostname, without a protocol or path. For an admin account set ADMIN_EMAIL and ADMIN_PASSWORD before the first start. Use a unique password of at least 12 characters. Changing the variables later will not reset an existing account.
+
+```sh
+docker compose config --quiet
+docker compose build
+docker compose up -d ollama
+docker compose exec -T ollama ollama pull qwen3:1.7b
+docker compose exec -T ollama ollama run qwen3:1.7b 'Reply with OK'
+docker compose up -d --wait
+docker compose ps
+```
+
+The simulator initializes the shared SQLite volume before the second hub starts. Caddy handles HTTPS and distributes WebSocket connections across the two processes. Redis carries events, while SQLite holds the durable history. Back up the scorebook volume privately with both app processes stopped or use SQLite online backup. Keep the volumes during upgrades. Removing them loses accounts, history, push keys, model files and certificates.
+
+From a separate machine with Node 24, synchronized time and dependencies installed, run `node test/live.mjs https://YOUR_HOSTNAME` against your own deployment. This opens 50 sockets, checks three live deliveries per fan after connection setup and compares replay with HTTP history. Repeat after restarting both app processes and verify sequence continuity. Also test signup, chat moderation, AI answers and commentary in a private browser window. HTTP health alone does not check inference or simulator progress.
+
 Production hosting, deployment tests, test logins for judges and broader accessibility checks remain open. Tests exercise the offline reload, simulated voice transcript, Web Push request construction and a synthetic service-worker push. Real microphone recognition and external push delivery require device validation.
 
 ## AI usage log
+
+December 24 — Codex prepared Docker Compose, the Caddy proxy and a read-only 50-client deployment check. Container startup and public performance still need verification on a host.
 
 December 24 — Codex implemented Redis relay, innings summaries, offline caching, opt-in Web Push and voice input. Tested the recap with local Qwen, ran two Node instances against a temporary Redis server, and used simulated browser inputs for voice and notifications.
 

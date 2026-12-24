@@ -1,0 +1,66 @@
+x-app: &app
+  build: .
+  restart: unless-stopped
+  volumes:
+    - scorebook:/data
+  environment: &env
+    TRUST_PROXY: "1"
+    REDIS_URL: redis://redis:6379
+    OLLAMA_URL: http://ollama:11434/api/chat
+    VAPID_SUBJECT: "https://${DOMAIN:?Set DOMAIN to the server hostname}"
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: "30m"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - models:/root/.ollama
+  simulator:
+    <<: *app
+    environment:
+      <<: *env
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+  hub:
+    <<: *app
+    environment:
+      <<: *env
+      HUB_ONLY: "1"
+    depends_on:
+      simulator:
+        condition: service_healthy
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: "${DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      hub:
+        condition: service_healthy
+volumes:
+  scorebook:
+  models:
+  certificates:

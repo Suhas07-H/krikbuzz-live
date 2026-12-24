@@ -1,0 +1,9 @@
+{$DOMAIN} {
+    encode gzip
+    reverse_proxy simulator:3000 hub:3000 {
+        lb_policy round_robin
+        health_uri /api/health
+        health_interval 10s
+        fail_duration 10s
+    }
+}
