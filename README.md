@@ -42,9 +42,19 @@ Guests can read the latest 50 posts from GET /api/matches/demo/chat. Sign in to 
 
 Run `npm.cmd test` for deterministic moderation tests with a local stub. After building, use `$env:TEST_LIVE_CHAT="1"; node test/browser.mjs` in PowerShell for the real model check across two browser sessions. The app test uses a separate in-memory database.
 
-Still to build: AI commentary and grounded Q&A. Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
+## Commentary and Ask the Match
+
+The same Ollama service handles M6. Set MATCH_MODEL to override qwen3:1.7b. The live feed shows a score-based line immediately. An AI badge marks commentary composed by the model from verified delivery phrases. If the model is offline, slow or returns invalid text, the score-based line remains. Prior matches recorded before M6 are not backfilled.
+
+Open Ask or POST /api/matches/demo/ask with `{"question":"Who is the top scorer?"}`. Responses include answer, source, cycle, innings, overs and seq. The server supports English questions about the score, run rate, leading run scorer, most wickets, target, fours, sixes, boundaries, extras, wickets, last delivery and current or last completed over. It refuses unsupported scopes such as career stats and forecasts. Rankings and boundary counts cover the current match cycle, while score and rate describe the batting side. The limit is five questions per ten seconds per account or guest IP.
+
+After building, run `$env:TEST_LIVE_AI="1"; node test/browser.mjs` in PowerShell with Ollama running to verify live model output in Chrome. The automated suite also injects slow and invalid model replies.
+
+Production storage, hosting, deployment tests, test logins for judges, broader accessibility checks and bonus features remain open.
 
 ## AI usage log
+
+December 24 — Codex implemented M6, including constrained Qwen commentary and scorebook-backed answers. Early model tests confused some question types. The server now verifies scope before sending answer choices and checks all returned fields. Tests include fabricated statistics, delayed inference and replay.
 
 December 24 — Codex implemented M5 chat, limits and moderation. GPU warm-up timed out on the development machine. CPU inference worked with Qwen3 1.7B. A two-browser check verified approval, rejection and history after reload. Larger moderation evaluations remain open.
 

@@ -1,0 +1,134 @@
+.row .detail {
+  line-height: 1.5;
+}
+.row .detail .ai-mark {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #006347;
+  background: #d6f6df;
+  border-radius: 5px;
+  margin-right: 6px;
+  padding: 1px 5px;
+  vertical-align: 1px;
+}
+.ask {
+  min-width: 0;
+  padding: 24px;
+  background: linear-gradient(145deg, #edfff5, white 40%);
+}
+.ask h2 {
+  padding: 0;
+  font-size: 22px;
+}
+.ask p {
+  font-size: 14px;
+  color: #506862;
+  margin: 10px 0 18px;
+}
+.ask p[role="alert"] {
+  color: #b51c26;
+}
+.ask form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  border: 1px solid #a8c8bd;
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 4px 14px #072e2110;
+}
+.ask input {
+  border: 0;
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 400;
+}
+.ask form button {
+  background: #064739;
+  color: white;
+  border-radius: 12px;
+  padding: 11px;
+}
+.ask button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+.examples button {
+  border: 1px solid #d5e5dc;
+  border-radius: 18px;
+  font-weight: 500;
+  background: white;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.examples button:hover {
+  border-color: #00815d;
+}
+.ask article {
+  margin-top: 17px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ask article:first-child {
+  background: #073e35;
+  color: white;
+  padding: 18px;
+  border-radius: 16px;
+}
+.ask article:first-child small {
+  color: #bceacf;
+}
+.ask article strong {
+  display: block;
+  margin: 7px 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.ask footer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+@media (max-width: 920px) {
+  .head {
+    gap: 16px;
+  }
+  .head nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 780px) {
+  .ask {
+    order: -4;
+    padding: 16px;
+  }
+  .head {
+    gap: 0;
+  }
+  .head nav {
+    gap: 0;
+  }
+  .ask input {
+    padding: 9px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .head nav button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+}

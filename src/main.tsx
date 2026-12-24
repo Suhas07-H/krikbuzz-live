@@ -13,6 +13,7 @@ import {
 import { teams, type Ball, type Outcome } from "../game.ts";
 import { Stadium } from "./Stadium.tsx";
 import "./style.css";
+import { AskMatch } from "./AskMatch.tsx";
 import { FanChat, type Message } from "./FanChat.tsx";
 import { Predictions } from "./Predictions.tsx";
 import { overRuns } from "../predictions.ts";
@@ -55,7 +56,8 @@ function useMatch() {
             "://" +
             location.host +
             "/ws?matchId=demo&since=" +
-            seq,
+            seq +
+            "&commentary=1",
         );
         socket.onopen = () => {
           setOnline(true);
@@ -69,7 +71,25 @@ function useMatch() {
           retry();
         };
         socket.onmessage = (e) => {
-          const ball: Ball | (Message & { type: "chat" }) = JSON.parse(e.data);
+          const ball:
+            | Ball
+            | (Message & { type: "chat" })
+            | { type: "commentary"; ballSeq: number; commentary: string } =
+            JSON.parse(e.data);
+          if (ball.type === "commentary") {
+            setBalls((old) =>
+              old.map((b) =>
+                b.seq === ball.ballSeq
+                  ? {
+                      ...b,
+                      commentary: ball.commentary,
+                      commentarySource: "ai",
+                    }
+                  : b,
+              ),
+            );
+            return;
+          }
           if (ball.type === "chat") {
             merge([ball]);
             return;
@@ -278,7 +298,12 @@ function Feed({ balls }: { balls: Ball[] }) {
               {b.bowler} <span>to</span> {b.batter}
             </b>
             <div className="detail">
-              {
+              {b.commentarySource === "ai" && (
+                <span className="ai-mark" title="AI commentary">
+                  AI
+                </span>
+              )}
+              {b.commentary ??
                 {
                   "0": "Dot ball",
                   "1": "1 run",
@@ -289,8 +314,7 @@ function Feed({ balls }: { balls: Ball[] }) {
                   W: "OUT · Wicket",
                   Nb: "No-ball · 1 extra",
                   Wd: "Wide · 1 extra",
-                }[b.outcome]
-              }
+                }[b.outcome]}
             </div>
           </div>
           <small>
@@ -381,7 +405,7 @@ function App() {
             Krikbuzz<span>LIVE</span>
           </div>
           <nav>
-            {["Live match", "Scorecard", "Fan chat"].map((t, i) => (
+            {["Live match", "Scorecard", "Fan chat", "Ask"].map((t, i) => (
               <button
                 key={t}
                 aria-pressed={tab === i}
@@ -444,7 +468,13 @@ function App() {
               </div>
             </section>
             <div className="grid">
-              {tab === 2 ? (
+              {tab === 3 ? (
+                <AskMatch
+                  key={b.cycle}
+                  token={session?.token}
+                  online={online}
+                />
+              ) : tab === 2 ? (
                 <FanChat
                   key={session?.user.id ?? 0}
                   session={session}

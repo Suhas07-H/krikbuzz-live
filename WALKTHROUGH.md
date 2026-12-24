@@ -27,3 +27,10 @@ Run npm.cmd test and find the forged role in test/app.test.ts. Next, trace an ov
 2. Can a rejected post appear briefly? The server waits for approval before saving or broadcasting. A refusal returns 422. A model failure returns 503. The UI keeps the draft.
 3. Why use two different IDs? Balls use seq for gap-free replay. Chat uses its own message ID to merge the recent history, POST response and WebSocket events without duplicates.
 4. How do you know the model works? Explain the separate stub tests and the real two-browser test. A few examples do not establish accuracy across languages.
+
+## AI commentary and questions
+
+1. How does a slow model affect the scoreboard? Follow tick in server.ts. The server commits and broadcasts a ball first. A later commentary event updates the matching row by ballSeq. It never becomes a second delivery.
+2. Can the model invent a top score? Read calculate and choose in match-ai.ts. The server counts runs off the bat, excludes extras, handles ties and limits the model to verified answer variants. An injected answer of 999 runs is rejected in test/ai.test.ts.
+3. Why show the sequence with an answer? A fan can ask at 0/0 and see a six before the response arrives. The answer describes the original snapshot.
+4. Explain a limitation. The English question patterns cover a fixed list of stats. A valid but unfamiliar paraphrase may be refused. A slow or offline model leaves deterministic commentary visible.

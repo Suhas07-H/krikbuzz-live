@@ -1,4 +1,5 @@
 import express from "express";
+import { ask, commentary, phrases } from "./match-ai.ts";
 import { chatLimiter, moderate } from "./moderation.ts";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
@@ -137,6 +138,41 @@ const last = db
   .prepare("SELECT payload FROM balls ORDER BY seq DESC LIMIT 1")
   .get();
 let current = last ? read(last) : initial();
+const pending: Ball[] = [];
+let generating = false;
+async function generateLines() {
+  if (generating) return;
+  generating = true;
+  try {
+    while (pending.length) {
+      const ball = pending.shift()!;
+      try {
+        const line = await commentary(ball);
+        const enriched: Ball = {
+          ...ball,
+          commentary: line,
+          commentarySource: "ai",
+        };
+        db.prepare("UPDATE balls SET payload=? WHERE seq=?").run(
+          JSON.stringify(enriched),
+          ball.seq,
+        );
+        if (current.seq === ball.seq) current = enriched;
+        broadcast(
+          JSON.stringify({
+            type: "commentary",
+            ballSeq: ball.seq,
+            commentary: line,
+          }),
+        );
+      } catch {
+        // The immediately persisted score-based line remains available on errors.
+      }
+    }
+  } finally {
+    generating = false;
+  }
+}
 function settle(ball: Ball) {
   if (!finished(ball)) return;
   const runs = overRuns(ball.thisOver);
@@ -159,7 +195,9 @@ function settle(ball: Ball) {
     ).run(ball.cycle, ball.innings, ball.over);
 }
 function tick(outcome: Outcome = randomOutcome()) {
-  const ball = deliver(current, outcome);
+  const ball: Ball = deliver(current, outcome);
+  ball.commentary = phrases(ball).lines[0] + ".";
+  ball.commentarySource = "stats";
   const payload = JSON.stringify(ball);
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -172,6 +210,9 @@ function tick(outcome: Outcome = randomOutcome()) {
   }
   current = ball;
   broadcast(payload);
+  if (pending.length >= 12) pending.shift();
+  pending.push(ball);
+  setImmediate(generateLines);
   return ball;
 }
 function broadcast(payload: string) {
@@ -221,6 +262,42 @@ function session(req: express.Request) {
     )
     .get(sessionKey(req), Date.now());
 }
+const askLimit = chatLimiter();
+app.post("/api/matches/demo/ask", async (req, res) => {
+  const question = req.body?.question;
+  if (typeof question !== "string" || !question.trim() || question.length > 240)
+    return res
+      .status(400)
+      .json({ error: "Enter a question up to 240 characters." });
+  const user = session(req);
+  {
+    const retry = askLimit(
+      user ? Number(user.userId) : "guest:" + req.ip,
+      Date.now(),
+    );
+    if (retry)
+      return res
+        .status(429)
+        .json({ error: "Please wait " + retry + "s before asking again." });
+  }
+  // Scan only the latest demo cycle. The descending primary key stops at its boundary.
+  const snapshot: Ball[] = [];
+  for (const row of db
+    .prepare("SELECT payload FROM balls ORDER BY seq DESC")
+    .iterate()) {
+    const ball = read(row);
+    if (ball.cycle !== current.cycle) break;
+    snapshot.push(ball);
+  }
+  const { seq, cycle, overs, innings } = current;
+  res.json({
+    ...(await ask(question, snapshot.reverse())),
+    seq,
+    cycle,
+    overs,
+    innings,
+  });
+});
 const checkChatLimit = chatLimiter();
 const room = "demo";
 app.get("/api/matches/demo/chat", (_, res) => {
@@ -252,17 +329,13 @@ app.post("/api/matches/demo/chat", async (req, res) => {
       });
   try {
     if (!(await moderate(String(user.name), text)))
-      return res
-        .status(422)
-        .json({
-          error: "Please keep your message and display name respectful.",
-        });
-  } catch {
-    return res
-      .status(503)
-      .json({
-        error: "Moderation is unavailable. Message not posted. Please retry.",
+      return res.status(422).json({
+        error: "Please keep your message and display name respectful.",
       });
+  } catch {
+    return res.status(503).json({
+      error: "Moderation is unavailable. Message not posted. Please retry.",
+    });
   }
   if (!session(req))
     return res.status(401).json({ error: "Sign in again to chat." });
@@ -347,6 +420,24 @@ hub.on("connection", (socket, req) => {
     return socket.close(1008, "Invalid match or cursor");
   // Single process: no timer can run between synchronous replay and live subscription.
   for (const row of history.iterate(since)) socket.send(String(row.payload));
+  if (query.get("commentary") === "1" && since > 0) {
+    const recent = db
+      .prepare(
+        "SELECT payload FROM balls WHERE seq<=? ORDER BY seq DESC LIMIT 36",
+      )
+      .all(since);
+    for (const row of recent) {
+      const b = read(row);
+      if (b.commentarySource === "ai")
+        socket.send(
+          JSON.stringify({
+            type: "commentary",
+            ballSeq: b.seq,
+            commentary: b.commentary,
+          }),
+        );
+    }
+  }
   ready.add(socket);
 });
 app.use("/api", (_, res) =>

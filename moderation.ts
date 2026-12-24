@@ -39,8 +39,8 @@ export async function moderate(name: string, text: string) {
 }
 
 export function chatLimiter() {
-  const attempts = new Map<number, number[]>();
-  return (id: number, now: number) => {
+  const attempts = new Map<number | string, number[]>();
+  return (id: number | string, now: number) => {
     const recent = (attempts.get(id) ?? []).filter((t) => now - t < 10000);
     if (recent.length >= 5) return Math.ceil((recent[0] + 10000 - now) / 1000);
     attempts.set(id, [...recent, now]);

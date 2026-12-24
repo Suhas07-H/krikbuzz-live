@@ -25,6 +25,10 @@ test(
       let raw = "";
       for await (const part of req) raw += part;
       const { text } = JSON.parse(JSON.parse(raw).messages[1].content);
+      if (text === undefined) {
+        res.end("{}");
+        return;
+      }
       reviewed++;
       res.end(
         JSON.stringify({
@@ -101,7 +105,10 @@ test(
     await Promise.all(sockets.map((s) => once(s, "open")));
     const events = sockets.map(() => [] as string[]);
     sockets.forEach((s, i) =>
-      s.on("message", (raw) => events[i].push(JSON.parse(String(raw)).text)),
+      s.on("message", (raw) => {
+        const item = JSON.parse(String(raw));
+        if (item.type === "chat") events[i].push(item.text);
+      }),
     );
     assert.equal((await send("nice", "")).status, 401);
     assert.equal((await send("   ")).status, 400);

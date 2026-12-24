@@ -146,4 +146,7 @@ export function deliver(prev: State, outcome: Outcome) {
     at: Date.now(),
   };
 }
-export type Ball = ReturnType<typeof deliver>;
+export type Ball = ReturnType<typeof deliver> & {
+  commentary?: string;
+  commentarySource?: "ai" | "stats";
+};

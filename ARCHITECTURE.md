@@ -30,6 +30,12 @@ The server authenticates and validates the post, reserves a slot in the accountâ
 
 The room follows the persistent demo match ID across simulator cycles. The limiter is in memory and resets on restart. Multiple servers would need shared limits and event distribution. The local CPU model prioritizes compatibility over throughput.
 
+## AI commentary and answers
+
+Each new delivery includes a factual line before it is inserted. Only after broadcast does a single background worker ask Ollama to compose a clause and ending from that deliveryâ€™s allowed phrases. It validates both fields, replaces the payload at the original sequence and sends a commentary event keyed by ballSeq. The client patches that row without moving the delivery cursor. Reconnecting clients requesting commentary=1 also receive available updates for the previous 36 deliveries. A 12-item waiting queue drops the oldest pending work on overload. Timeouts, restarts and dropped jobs leave a score-based line.
+
+Ask reads committed snapshots newest first up to the current cycle boundary and freezes the result before awaiting inference. The supported question patterns determine the statistic. TypeScript computes numbers from the snapshot and supplies verified answer variants. Ollama can select a variant but cannot add an unverified number. Invalid model responses fall back to the computed answer. Unknown scopes receive a refusal. No model-generated SQL is executed.
+
 ## Scaling risks
 
 Long replays can block the event loop. Slow sockets can grow send queues. Before public scale, bound queues, batch replay with a live-event buffer, check heartbeats, use shared persistent storage and coordinate a single simulator writer. Multiple instances need cross-instance delivery and shared rate limits. Redis Pub/Sub alone cannot recover missed balls. The local 50-client test does not measure public internet latency.

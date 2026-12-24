@@ -103,7 +103,9 @@ test(
     try {
       await new Promise<void>((resolve) =>
         next.on("message", (raw) => {
-          received.push(JSON.parse(String(raw)).seq);
+          const event = JSON.parse(String(raw));
+          if (event.type !== "ball") return;
+          received.push(event.seq);
           if (received.length > missed.length) resolve();
         }),
       );
@@ -132,7 +134,7 @@ test(
               const seqs: number[] = [];
               s.on("message", (raw) => {
                 const b = JSON.parse(String(raw));
-                if (b.seq <= from) return;
+                if (b.type !== "ball" || b.seq <= from) return;
                 seqs.push(b.seq);
                 delays.push(Date.now() - b.at);
                 if (seqs.length === 3) resolve(seqs);

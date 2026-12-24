@@ -70,6 +70,26 @@ try {
     }
     await page.getByText("+10 pts", { exact: true }).waitFor();
     await page.getByText("Your rank #1").waitFor();
+    await click("Ask");
+    await click("Who is the top scorer?");
+    await page
+      .locator(".ask article strong")
+      .first()
+      .waitFor({ timeout: 16000 });
+    assert.match(
+      await page.locator(".ask article strong").first().innerText(),
+      /6 runs/,
+    );
+    if (process.env.TEST_LIVE_AI === "1") {
+      assert.match(await page.locator(".ask footer").innerText(), /AI/);
+      await page.screenshot({ path: "dist/check-ask.png" });
+      await click("Live match");
+      await page.locator(".ai-mark").first().waitFor();
+      await click("Ask");
+    }
+    await page.getByLabel("Match question").fill("Who will win tomorrow?");
+    await click("Ask question");
+    await page.getByText(/can’t answer/).waitFor();
     await click("Fan chat");
     await page.getByText("Start the conversation").waitFor();
     if (process.env.TEST_LIVE_CHAT === "1") {
