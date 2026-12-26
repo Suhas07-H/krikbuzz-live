@@ -68,7 +68,7 @@ export function AskMatch({
         <Sparkles />
         Ask the match
       </h2>
-      <p>Explore this match using recorded deliveries. Try a question below.</p>
+      <p>Explore this match using recorded deliveries. Questions may be sent to the configured AI provider.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();

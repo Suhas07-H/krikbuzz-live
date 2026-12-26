@@ -104,6 +104,7 @@ export function FanChat({
           AI moderation
         </span>
       </div>
+      <p className="muted">Posts and display names may be sent to the configured AI provider for safety review.</p>
       {!online ? (
         <p>Reconnecting…</p>
       ) : status === "failed" ? (
