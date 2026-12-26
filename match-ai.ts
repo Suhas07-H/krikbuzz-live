@@ -1,3 +1,4 @@
+import { cloudAI, cloudChoose, type CloudPurpose } from "./cloud-ai.ts";
 import { teams, type Ball } from "./game.ts";
 import { overRuns } from "./predictions.ts";
 
@@ -7,7 +8,9 @@ export async function choose(
   input: unknown,
   fields: Record<string, string[]>,
   timeout: number,
+  purpose: CloudPurpose = "ask",
 ) {
+  if (cloudAI()) return cloudChoose(system, input, fields, timeout, purpose);
   const properties = Object.fromEntries(
     Object.entries(fields).map(([name, values]) => [
       name,
@@ -104,6 +107,7 @@ export async function commentary(b: Ball) {
     },
     { line: lines, ending: endings },
     12000,
+    "commentary",
   );
   return line + ending;
 }

@@ -1,3 +1,4 @@
+import { cloudAI } from "./cloud-ai.ts";
 import express from "express";
 import { connectRelay } from "./relay.ts";
 import { recap, enhance } from "./recap.ts";
@@ -252,9 +253,10 @@ function tick(outcome: Outcome = randomOutcome()) {
   broadcast(payload);
   if (summary) {
     broadcast(JSON.stringify(summary));
-    void enhance(summary)
-      .then(saveRecap)
-      .catch(() => console.warn("Using scorebook recap"));
+    if (!cloudAI() || hub.clients.size > 0)
+      void enhance(summary)
+        .then(saveRecap)
+        .catch(() => console.warn("Using scorebook recap"));
   }
   if (outcome === "W")
     setImmediate(
@@ -263,9 +265,13 @@ function tick(outcome: Outcome = randomOutcome()) {
           console.warn("Wicket delivery failed"),
         ),
     );
-  if (pending.length >= 12) pending.shift();
-  pending.push(ball);
-  setImmediate(generateLines);
+  // Hosted commentary only enriches completed overs while someone is watching.
+  // Every delivery still receives its immediate scorebook commentary.
+  if (!cloudAI() || (hub.clients.size > 0 && ball.legalBall && ball.legal % 6 === 0)) {
+    if (pending.length >= 12) pending.shift();
+    pending.push(ball);
+    setImmediate(generateLines);
+  }
   return ball;
 }
 function broadcast(payload: string) {

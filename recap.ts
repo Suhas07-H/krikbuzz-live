@@ -73,6 +73,7 @@ export async function enhance(s: ReturnType<typeof recap>) {
     { intros, result: s.result, highlights: s.highlights },
     { opening: intros, lead: s.highlights },
     20000,
+    "recap",
   );
   const highlights = [lead, ...s.highlights.filter((h) => h !== lead)];
   return { ...s, summary: opening + " " + s.result, highlights, source: "ai" };

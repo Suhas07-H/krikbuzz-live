@@ -48,6 +48,10 @@ Guests can read the latest 50 posts from GET /api/matches/demo/chat. Sign in to 
 
 Run `npm.cmd test` for deterministic moderation tests with a local stub. After building, use `$env:TEST_LIVE_CHAT="1"; node test/browser.mjs` in PowerShell for the real model check across two browser sessions. The app test uses a separate in-memory database.
 
+## Optional hosted AI for small deployments
+
+Set `AI_PROVIDER=groq`, `GROQ_API_KEY` (a server-only secret), and optionally `GROQ_MODEL` for an OpenAI-compatible Groq model supporting strict structured output. The default remains Ollama. Free-tier use is capped in SQLite across restarts: 12 commentary requests, 8 recaps, 24 Ask requests and 36 moderation requests per rolling 24 hours, plus at most 8 total requests per rolling minute. Background requests are viewer-dependent, spaced apart, and cannot consume the reserved interactive quota. When the quota or provider is unavailable, scorebook commentary/answers/recaps remain available and fan posts are not published without moderation. Fan display names/messages and questions may be sent to the configured provider; avoid submitting personal or sensitive information. Monitor actual Groq organization limits and never enable paid billing solely for this demo.
+
 ## Commentary and Ask the Match
 
 The same Ollama service handles M6. Set MATCH_MODEL to override qwen3:1.7b. The live feed shows a score-based line immediately. An AI badge marks commentary composed by the model from verified delivery phrases. If the model is offline, slow or returns invalid text, the score-based line remains. Prior matches recorded before M6 are not backfilled.
